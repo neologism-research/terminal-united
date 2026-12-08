@@ -80,8 +80,9 @@ duplicating.
 
 ## Security
 
-- The hook path is **localhost-safe by construction**: `tu hook` makes one
-  outbound request with the user's token and holds no listening socket.
+- The hook path is **local-only by construction**: `tu hook` writes one line to a
+  unix socket owned by the running client. It makes no network request, holds no
+  session token, and keeps no listening socket.
 - Hook installation must be **opt-in and reversible**: merge into existing
   config, do not overwrite, and provide an uninstall that removes only our
   entries.

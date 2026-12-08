@@ -8,40 +8,57 @@ end to end, not a layer that is "done" in isolation.
 
 ## Slice 0 — Design record
 
-This site. Vision, architecture, presence model, decisions. No code.
+This site. Vision, architecture, networking, world, operations, and decisions. No
+code.
 
-## Slice 1 — Presence, end to end
+## Slice 1 — Walking skeleton
 
-The riskiest assumption, tested first: does an agent's state actually make the
-room feel alive?
+The first thing that must be true: two people walk around the same map and see
+each other.
 
-- `POST /presence` accepting coarse activity with a session token.
-- `activity` on player state, room-scoped and ephemeral.
-- `tu hook --agent <name>` for Claude and Codex (their hook configs are already
-  in the known shape).
-- Verify: run a real agent in a pane, watch the avatar change in the room.
+- Cargo workspace: `crates/shared`, `crates/map-engine`, `apps/server`,
+  `apps/cli`.
+- Map format plus startup validation (border walls, walkable spawns, resolvable
+  portals) covered by tests.
+- Server: one plaza room, `hello`/`join` handshake, snapshot on join, `move`
+  with server-side collision, delta broadcast.
+- Client: ratatui viewport with a clamped camera, WASD, roster, chat tail.
+
+**Done when** two clients on one machine see each other walk, and a wall blocks
+both of them.
+
+## Slice 2 — Presence, end to end
+
+The riskiest assumption, tested once there is a room to see it in: does an
+agent's state actually make the room feel alive?
+
+- Presence socket in the client plus `tu hook --agent <name>` for Claude and
+  Codex (their hook configs are already in the known shape).
+- `activity` on player state, room-scoped and ephemeral, with TTL to `idle`.
+- Activity shown on the roster and as a bubble over the avatar.
 
 **Done when** a second client sees your activity change within a second of the
 agent blocking or finishing.
 
-## Slice 2 — Pane client and a playable minigame
+## Slice 3 — Pane mode and a playable minigame
 
-- Responsive ratatui layout: pane mode and world mode from one app.
+- Responsive ratatui layout: pane mode and world mode from one binary.
 - Blackjack playable in a narrow split against the dealer.
-- Roster with per-player activity, and a chat tail.
+- Proximity chat.
 
-**Done when** you can split a pane next to a running agent, play a full hand,
-and never lose the agent's output.
+**Done when** you can split a pane next to a running agent, play a full hand, and
+never lose the agent's output.
 
-## Slice 3 — Make the room worth returning to
+## Slice 4 — A world worth returning to
 
 - Persistent plaza that survives being empty.
 - BBS read/post in the client.
+- Reconnect with backoff, so a deploy is not an outage.
+- `/health`, external monitoring, and a working backup/restore drill.
 - OSC 7501 status so supporting terminals show presence in their chrome.
-- Proximity chat, if not already in Slice 2.
 
-**Done when** two people can be in the room with no agent running, be
-entertained, and see each other's presence when they start work again.
+**Done when** the server can be restarted mid-session, clients recover without
+losing their place, and the plaza is still there.
 
 ## Later (post v2.0)
 
@@ -64,6 +81,7 @@ entertained, and see each other's presence when they start work again.
 | Question | Blocks |
 | --- | --- |
 | Exact event names and payloads for opencode plugins and Antigravity plugin events | Slice beyond Claude/Codex |
-| Whether `blocked` should be debounced or thresholded | Slice 1 polish |
-| Identity: how a user authenticates the CLI and the hook with one token | Slice 1 |
-| How much of the v1 map engine and blackjack logic is worth reusing | Slice 2 |
+| Whether `blocked` should be debounced or thresholded | Slice 2 polish |
+| Identity: token storage, and how the client authenticates on first run | Slice 1 |
+| Hosting: VPS with Compose, or Fly.io with a volume | Slice 4 |
+| Diagonal movement: worth it, or does four-direction feel fine? | Slice 1 polish |

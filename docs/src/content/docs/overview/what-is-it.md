@@ -28,11 +28,11 @@ design.
 
 ```
 your agent (Claude / Codex / opencode / Antigravity)
-        │  lifecycle hook, coarse state only
+        │  lifecycle hook
         ▼
-     tu hook ──►  server (rooms, presence, chat, minigames, BBS)
-                     ▲
-        tu / tu world┘   WebSocket, authenticated
+     tu hook ──local socket──► tu (client) ──WebSocket──► server
+                                                          rooms, presence,
+                                                          chat, minigames, BBS
 ```
 
 - The **client** is a terminal UI plus a one-shot hook command.

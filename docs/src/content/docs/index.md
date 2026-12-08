@@ -31,5 +31,8 @@ documentation: the decisions here are settled before any code is written.
 - [What it is](/overview/what-is-it/) — the product in concrete terms.
 - [A session](/overview/session-loop/) — what using it actually looks like.
 - [Architecture](/architecture/system/) — how the pieces fit.
+- [Networking](/architecture/networking/) and [world and maps](/architecture/world/)
+  — how players and rooms actually stay in sync.
+- [Operations](/operations/) — hosting, deploys, and keeping the world online.
 - [Decisions](/decisions/) — the choices we have already locked in.
 - [Roadmap](/roadmap/) — the slices we intend to build, in order.

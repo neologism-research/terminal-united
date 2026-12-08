@@ -69,19 +69,22 @@ social rather than creepy.
 
 ## Wire shape
 
-Two hops, both coarse:
+Three hops, all coarse:
 
 ```text
-POST /presence            (hook → server, bearer token)
+tu hook ──unix socket──► tu (client)      local; no token, no network
 { "activity": "blocked" }
 
-room state:               (server → clients in the room)
+tu (client) ──WebSocket──► server         the existing connection
+{ "activity": "blocked" }
+
+room state:                               server → clients in the room
 PlayerState.activity = "blocked"
 ```
 
-The room never receives hook payloads, and the hook never joins a room. The
-server is the only component that sees both sides, and it only keeps the enum
-value.
+The room never receives hook payloads, and the hook never joins a room or holds
+a token. The client is the only component that sees both sides, and the server
+keeps only the enum value.
 
 ## Open questions
 

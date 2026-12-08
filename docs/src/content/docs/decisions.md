@@ -115,3 +115,52 @@ the shipped product.
 straightforward. The Node-only room framework used in v1 cannot be reused, so
 the authoritative room server is written in Rust on Tokio and WebSocket. v1's
 Rust code is not ported either: v2 is written clean against this design.
+
+## ADR-011 — Presence travels over local IPC, not HTTP
+
+**Context.** An earlier draft had `tu hook` `POST` coarse activity to the server
+with a session token.
+
+**Decision.** The hook writes to a unix socket owned by the running client, which
+forwards activity over its existing WebSocket.
+
+**Consequences.** No public write endpoint, no token in the hook, no network round
+trip for a same-machine signal, and presence becomes connection-scoped for free.
+The trade-off: presence only works while the client is running, which is exactly
+when an avatar exists. See [Networking](/architecture/networking/#presence-path-local-ipc-not-http).
+
+## ADR-012 — Authoritative tile stepping; no prediction, no movement tick
+
+**Context.** Real-time netcode often uses client prediction, reconciliation, and a
+fixed simulation tick.
+
+**Decision.** Movement is one tile per validated intent. The server applies it
+immediately and broadcasts the delta. A 1 Hz timer does housekeeping only.
+
+**Consequences.** No reconciliation code and no divergence bugs. Positions cannot
+be forged. Movement has one round trip of latency, which is imperceptible for tile
+steps on a regional connection. Revisit only if the game grows continuous
+movement.
+
+## ADR-013 — SQLite before Postgres
+
+**Context.** v1 planned Postgres. v2.0 is a single process on a single machine.
+
+**Decision.** Use SQLite in WAL mode behind a repository layer. Move to Postgres
+only when rooms span processes.
+
+**Consequences.** No database server to run, back up, or patch; backups are a file
+copy. The repository boundary keeps the migration mechanical. Constraint: never
+run two server processes against one SQLite file.
+
+## ADR-014 — One region, one process; make restarts invisible
+
+**Context.** High availability usually means rolling deploys and multiple
+instances.
+
+**Decision.** Run a single process in one region, and invest in client reconnect
+and resync instead of in orchestration.
+
+**Consequences.** A deploy is a 1–3 second connection drop that the client hides.
+No load balancer, no session affinity, no distributed state. Scaling up later
+requires room-affinity routing plus Postgres — both already anticipated.

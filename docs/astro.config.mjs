@@ -21,10 +21,13 @@ export default defineConfig({
           label: "Architecture",
           items: [
             { label: "System", slug: "architecture/system" },
+            { label: "Networking", slug: "architecture/networking" },
+            { label: "World and maps", slug: "architecture/world" },
             { label: "Integration surfaces", slug: "architecture/integration" },
             { label: "Presence model", slug: "architecture/presence" },
           ],
         },
+        { label: "Operations", slug: "operations" },
         { label: "Decisions", slug: "decisions" },
         { label: "Roadmap", slug: "roadmap" },
       ],
