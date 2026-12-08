@@ -15,94 +15,94 @@ Three separate requirements, often conflated:
    noticing, so a deploy is not an outage.
 
 The third is what makes the first two cheap to operate: if reconnect is good,
-you do not need rolling deploys, blue/green, or a load balancer for v2.0.
+you do not need rolling deploys, blue/green, or a load balancer for Phase 1.
 
-## Recommended baseline
+## Production topology
 
 ```text
-        ┌──────────── one small VPS ────────────┐
-DNS ──► │ Caddy (TLS, reverse proxy)            │
-        │   ├── /ws   → tu-server :8080         │
-        │   ├── /api  → tu-server :8080         │
-        │   └── /health                          │
-        │ tu-server (Rust, one process)          │
-        │   └── SQLite file on a volume          │
-        └────────────────────────────────────────┘
-             nightly backup → object storage
+Internet ──▶ Cloudflare Edge
+              ├── terminal-united.neologism.cc ──▶ Cloudflare Workers (docs + install.sh)
+              └── tu.neologism.cc ───────────────▶ Cloudflare Tunnel ──▶ Traefik (:443)
+                                                                          │ (dokploy-network)
+                                                                   tu-server (:8080) ──▶ Alloy (:4318 OTLP)
+                                                                          │ (internal)
+                                                                 postgres:19-alpine (:5432)
 ```
 
-One region, one process, one small machine. That is sized correctly for this
-product; anything more is speculative.
-
-## Hosting options
-
-| Option | Pros | Cons |
-| --- | --- | --- |
-| **Hetzner / bare VPS + Docker Compose** (recommended) | Cheapest, full control, trivial to reason about, WebSockets just work | You own the OS updates |
-| **Fly.io** | One-command deploys, easy TLS, volumes, health checks | Must disable scale-to-zero, or the world and connections die when idle |
-| **Railway / Render / etc.** | Simple deploy UX | WebSocket + persistent volume support varies; check before committing |
-
-If you pick Fly: set `min_machines_running = 1` and `auto_stop_machines = false`.
-An idle timer that stops the machine is an idle timer that kills the plaza.
+One region, one stateless `tu-server` container, and one dedicated
+`postgres:19-alpine` container isolated on the stack's private `internal`
+network.
 
 ## Process supervision
 
-- Docker with `restart: unless-stopped`, or a systemd unit with
-  `Restart=always` and `RestartSec=2`.
-- `GET /health` returns 200 with `{ ok, rooms, players, uptime }`. It must not
-  touch the database on the hot path.
-- Log to stdout as structured JSON; let the host collect it (journald or Docker).
-- The process must handle SIGTERM by finishing the in-flight frame, closing
-  sockets, and exiting — clients then reconnect on the next boot.
+- Docker Compose (`docker/compose.prod.yaml`) under Dokploy with
+  `restart: unless-stopped` and `pull_policy: always`.
+- `GET /health` returns 200 with `{ ok, rooms, players, uptime_secs }`. It never
+  touches the database on the hot path.
+- Log to stdout as structured JSON and export OTLP traces, metrics, and logs to
+  Grafana Alloy whenever `OTEL_EXPORTER_OTLP_ENDPOINT` is configured (e.g.
+  `http://alloy:4318`).
+- The process handles `SIGTERM` by refunding active casino wagers, closing
+  sockets, flushing OpenTelemetry batches, and exiting cleanly — clients
+  reconnect on the next boot.
 
-## TLS
+## TLS & Ingress
 
-Caddy in front of the app with automatic certificates. It proxies both HTTP and
-the WebSocket upgrade on the same origin, so there is one hostname, one
-certificate, and no mixed-content or CORS class of bugs.
+Cloudflare Tunnel forwards `tu.neologism.cc` to Traefik on the host, which
+terminates TLS and proxies both HTTP (`/api/*`, `/health`) and WebSocket
+(`/ws`) traffic to `tu-server:8080` on the same origin.
 
 ## Data
 
 | Data | Where | Survives restart |
 | --- | --- | --- |
-| Accounts, wallets | SQLite | Yes |
-| BBS posts | SQLite | Yes |
-| Last N chat lines per room | SQLite | Yes (replayed into the room on boot) |
-| Room state (positions, players) | Memory | No — rebuilt on join |
+| Accounts, hashed sessions, wallets | PostgreSQL | Yes |
+| Arcade leaderboards (`arcade_scores`) | PostgreSQL | Yes |
+| BBS posts | PostgreSQL | Yes |
+| Last 50 `room` chat lines per room | PostgreSQL | Yes (replayed into the room on boot) |
+| Proximity chat | Memory | No — ephemeral by design |
+| Room state (positions, players, active games) | Memory | No — rebuilt on join |
 | Presence | Memory | No — by design (ADR-009) |
 
-**SQLite in WAL mode** for v2.0. One process, low write volume, and no
-operational surface. Access goes through a repository layer so Postgres can
-replace it if rooms ever span processes. Do not run two server processes against
-one SQLite file.
+**Dedicated PostgreSQL 19** (`postgres:19-alpine` on the private `internal`
+network with named volume `pgdata:/var/lib/postgresql`) backs all persistent
+state (ADR-018). `tu-server` itself is stateless and applies idempotent
+`CREATE TABLE IF NOT EXISTS` DDL on boot.
 
 ### Backups
 
-- Nightly `sqlite3 data/tu.db ".backup /backups/tu-<date>.db"` — never copy a
-  live database file.
-- Upload to object storage (R2/S3/B2), keep 14–30 days.
+- Nightly `pg_dump` via `scripts/backup.sh`, compressed with `gzip` and pruned
+  after 14 days.
 - **Restore drill once before launch**, not after the first incident.
-- Optional: Litestream for continuous replication, which turns "last night" into
-  "last few seconds". Worth it once there are real accounts.
+
+## Telemetry (OpenTelemetry → Grafana Alloy)
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` (plus optional
+`OTEL_SERVICE_NAME=tu-server`, `OTEL_DEPLOYMENT_ENVIRONMENT=prod`) in Dokploy.
+`tu-server` exports OTLP/HTTP protobuf signals to:
+
+- `/v1/traces` — HTTP request spans & WebSocket session spans (`tracing-opentelemetry`).
+- `/v1/metrics` — `tu.http.requests`, `tu.http.request.duration`,
+  `tu.ws.connections.active`, `tu.ws.connections.total`, `tu.auth.claims.total`,
+  `tu.chat.messages.total`, `tu.casino.rounds.total`, `tu.arcade.runs.total`.
+- `/v1/logs` — structured tracing events bridged via
+  `opentelemetry-appender-tracing` (with exporter-internal HTTP targets filtered
+  out to prevent feedback loops).
+
+When `OTEL_EXPORTER_OTLP_ENDPOINT` is unset, telemetry falls back cleanly to
+structured JSON stdout logging with no-op metrics.
 
 ## Deploys
 
-```sh
-docker compose build
-docker compose up -d
-```
+1. Push a `v*` tag (or trigger `Deploy Prod` manually in GitHub Actions).
+2. CI builds `tu-server`, pushes it to the private OCI registry, and triggers
+   the Dokploy Compose webhook.
+3. Dokploy pulls the updated image and recreates `tu-server` (leaving `db`
+   untouched). Existing sockets drop cleanly.
+4. Clients reconnect with exponential backoff, re-auth, re-`join`, and get a
+   fresh room snapshot.
 
-1. Build the image (Rust build happens in the builder stage, not on the host).
-2. Recreate the server container. Existing sockets drop.
-3. Clients reconnect with backoff, re-auth, re-`join`, and get a fresh snapshot.
-
-Expected user-visible impact: a short pause and a redraw. Because presence is
-ephemeral and room state is derived, there is no migration to run and no state to
-serialize.
-
-If downtime ever becomes unacceptable, the next step is *not* a rewrite: run two
-instances and put room-affinity routing in front (a client must stay on the
-process that owns its room). That also forces the move from SQLite to Postgres.
+Expected user-visible impact: a short pause and a redraw.
 
 ## Monitoring and alerting
 
@@ -110,39 +110,25 @@ process that owns its room). That also forces the move from SQLite to Postgres.
 | --- | --- | --- |
 | `/health` non-200 or timeout | 2 consecutive checks | Alert; supervisor restarts |
 | Process restarts | > 2/hour | Alert; read logs |
-| Disk usage | > 80% | Alert; SQLite and backups share the disk |
-| TLS certificate expiry | < 14 days | Alert; Caddy renewal is failing |
+| Disk usage | > 80% | Alert; inspect `pgdata` & backup volume |
 | Error rate in logs | > 1% of frames | Investigate; one client's bug becomes everyone's |
-
-An external uptime checker (60 s interval) hitting `/health` is enough. Alerts
-go to a channel you actually read — email is not that channel.
 
 ## Abuse and safety
 
-- Handshake rate limit per IP; connection cap per account.
-- Frame size and chat length caps (see [Networking](/architecture/networking/#limits-and-backpressure)).
-- Auth tokens are opaque sessions in SQLite; revoke by deleting the row.
-- No user-supplied URLs, no file uploads, no rich text in v2.0. Every one of
-  those is an injection surface you do not need yet.
-- Rate-limit the BBS and blackjack endpoints per account; they are the only
-  write paths that touch the database.
-
-## Cost
-
-| Item | Monthly |
-| --- | --- |
-| VPS (2 vCPU / 4 GB, Hetzner class) | ~$5–10 |
-| Object storage for backups | < $1 |
-| Domain | ~$1 |
-| **Total** | **~$10** |
+- Handshake rate limit per IP (`CF-Connecting-IP` aware); handle-claim rate
+  limit (`POST /api/auth/claim`, 5/hour per IP); connection cap per account (2).
+- Frame size (8 KiB), chat length (200 chars), and chat rate caps (see
+  [Networking](/architecture/networking/#limits-and-backpressure)).
+- Auth tokens are opaque 256-bit sessions stored SHA-256 hashed in PostgreSQL;
+  revoke by deleting the row.
+- No user-supplied URLs, no file uploads, no rich text in Phase 1.
+- Rate-limit BBS, blackjack, and arcade endpoints per account.
 
 ## Runbook
 
 | Symptom | First move |
 | --- | --- |
-| Site unreachable | Check container status → `docker compose logs --tail=200` → restart |
-| Clients reconnect-looping | Check `hello` auth failures in logs; verify clock and token store |
-| Health OK but nobody can move | Check room task panic in logs; restart |
-| Database locked | Confirm only one server process is running |
-| Disk full | Rotate logs, prune backups, check WAL size |
-| Deploy broke the world | `docker compose up -d` the previous image tag; maps and schema are versioned with it |
+| Site unreachable | Check container status + Tunnel health → `docker logs --tail=200` → restart |
+| Clients reconnect-looping | Check `hello` auth failures in logs; verify `db` health |
+| Health OK but nobody can move | Check room task logs; restart `tu-server` |
+| Deploy broke the world | Roll `SERVER_IMAGE` back to the previous `:<short-sha>` tag in Dokploy |

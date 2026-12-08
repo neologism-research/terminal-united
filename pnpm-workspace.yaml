@@ -10,8 +10,11 @@ onlyBuiltDependencies:
 
 allowBuilds:
   esbuild: true
-  msgpackr-extract: set this to true or false
+  msgpackr-extract: false
   sharp: true
+
+overrides:
+  "@astrojs/sitemap": 3.2.1
 
 patchedDependencies:
   "@astrojs/mdx@4.3.14": patches/@astrojs__mdx@4.3.14.patch

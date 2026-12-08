@@ -1,0 +1,17 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "terminal-united-docs",
+  "compatibility_date": "2026-04-01",
+  "workers_dev": true,
+  "routes": [
+    {
+      "pattern": "terminal-united.neologism.cc",
+      "custom_domain": true,
+    },
+  ],
+  "assets": {
+    "directory": "./dist",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+  },
+}

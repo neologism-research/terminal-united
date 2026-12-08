@@ -1,0 +1,61 @@
+# Production Docker Compose for Terminal United (`tu-server` + dedicated Postgres 19) on Dokploy.
+# - Docs / landing site is deployed separately to Cloudflare Workers Static Assets (`docs/wrangler.jsonc`).
+# - `db` stays strictly on the private `internal` network (never exposed on `dokploy-network`).
+# - Only `tu-server` joins `dokploy-network` for Traefik HTTPS routing and standalone Alloy OTLP (`http://alloy:4318`).
+# - Set `SERVER_IMAGE` and `POSTGRES_PASSWORD` (URL-safe, e.g. `openssl rand -hex 24`) in Dokploy env vars.
+# - Set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` to export traces, metrics, and logs to Grafana Alloy.
+
+services:
+  db:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tu}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-terminal_united}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    networks:
+      - internal
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-tu} -d ${POSTGRES_DB:-terminal_united}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  tu-server:
+    image: ${SERVER_IMAGE:?SERVER_IMAGE is required}
+    pull_policy: always
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TU_BIND_ADDR: "0.0.0.0:8080"
+      DATABASE_URL: "postgres://${POSTGRES_USER:-tu}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@db:5432/${POSTGRES_DB:-terminal_united}"
+      RUST_LOG: ${RUST_LOG:-info}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-tu-server}
+      OTEL_DEPLOYMENT_ENVIRONMENT: ${OTEL_DEPLOYMENT_ENVIRONMENT:-prod}
+    networks:
+      - internal
+      - dokploy-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      - "traefik.http.routers.tu-server.rule=Host(`${API_DOMAIN:-tu.neologism.cc}`)"
+      - "traefik.http.routers.tu-server.entrypoints=websecure"
+      - "traefik.http.routers.tu-server.tls.certresolver=letsencrypt"
+      - "traefik.http.services.tu-server.loadbalancer.server.port=8080"
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+  dokploy-network:
+    external: true

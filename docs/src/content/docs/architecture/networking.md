@@ -28,32 +28,36 @@ beats responsive-but-complex.
 | Protocol | WebSocket, binary frames |
 | Encoding | MessagePack via `serde` (text frames accepted only as a debug mode) |
 | Endpoint | `wss://<host>/ws` |
-| Auth | First frame is `hello { token }` — never a URL parameter, so tokens never reach proxy logs |
+| Auth | First frame is `hello { token, version }` — never a URL parameter, so tokens never reach proxy logs |
 | Heartbeat | WS ping every 15 s; a connection with no traffic for 45 s is dropped |
 
 ## Handshake
 
 ```text
 client                          server
-  │  ── hello { token, v } ──►
-  │  ◄── welcome { you } / unauthorized ──
+  │  ── hello { token, version } ──►
+  │  ◄── hello_ok { you } / unauthorized { reason } ──
   │  ── join { room } ──►
-  │  ◄── welcome { room, map, players[], chat_tail[] } ──
+  │  ◄── welcome { room, map, you, players[], chat_tail[] } ──
 ```
 
-`hello` authenticates; `join` enters a room and returns a full snapshot (map,
-roster, chat tail). There is no separate "lobby" state — you are always in
-exactly one room.
+`hello` authenticates the opaque session token (obtained via
+`POST /api/auth/claim` on first run; see
+[Chat & identity](/architecture/chat-and-identity/#first-run-identity--auth)) and
+returns `hello_ok { you }` (or `unauthorized { reason }` and closes). `join`
+enters a room and returns a full `welcome` snapshot (map, player record,
+roster, and room chat tail). There is no separate "lobby" state — once
+authenticated, you join straight into a room.
 
 ## Rooms
 
 - A room is an isolated simulation: its own map instance, state, and broadcast
-  set.
+  set. Phase 1 ships four rooms: `plaza`, `casino`, `arcade`, and `clubhouse`.
 - **The plaza is never disposed**, regardless of player count. It is what makes
   the world feel permanent (ADR-007).
 - Rooms are **shardable by design**: room IDs are stable and a registry maps
-  room → owning process. v2.0 runs every room in one process; the shape does not
-  change if that stops being true.
+  room → owning process. Phase 1 runs every room in one process; the shape does
+  not change if that stops being true.
 - **Transitions** are room switches, not teleports within one simulation. The
   server sends `transition { room, spawn }`, the client joins the target room,
   and the old room removes the player.
@@ -68,6 +72,7 @@ client ── move { seq, dir } ──► server
                                  ├─ token bucket empty?  drop
                                  ├─ target tile walkable?  else drop
                                  ├─ apply x/y/facing
+                                 ├─ portal tile?  emit transition
                                  └─ broadcast moved { id, x, y, facing }
 ```
 
@@ -87,12 +92,16 @@ Client → server:
 
 | Message | Fields | Notes |
 | --- | --- | --- |
-| `hello` | `token`, `version` | First frame. |
-| `join` | `room` | Idempotent per connection. |
+| `hello` | `token`, `version` | First frame; authenticates the connection. |
+| `join` | `room`, `spawn?` | Idempotent per connection; `spawn` is validated against the room map. |
 | `move` | `seq`, `dir` | `up`/`down`/`left`/`right`. |
-| `chat` | `channel`, `text` | `global` or `proximity`; length-capped. |
-| `interact` | — | Use the terminal/table you are adjacent to. |
-| `bet`, `hit`, `stand` | — | Blackjack only. |
+| `chat` | `channel`, `text` | Text-only: `room` or `proximity` (≤ 6 tiles); max 200 UTF-8 chars. |
+| `interact` | — | Use the adjacent blackjack table, arcade cabinet, or BBS terminal. |
+| `casino_bet` | `amount` | Start a Blackjack hand (Casino room). |
+| `casino_hit` / `casino_stand` | — | Interactive Blackjack turn actions. |
+| `casino_top_up` | — | Claim bailout credits when balance is 0 with no active hand. |
+| `arcade_start` | `game`, `variant?` | Start a `2048` or `minesweeper` (`small` / `medium`) run. |
+| `arcade_action` | `game`, `action` | Slide direction (`2048`) or `reveal`/`flag`/`chord` + `(x, y)` (`minesweeper`). |
 | `activity` | `state` | Sent by the client, sourced from `tu hook` (see below). |
 | `ping` | `t` | Mirrored as `pong`. |
 
@@ -100,13 +109,17 @@ Server → client:
 
 | Message | Fields | Notes |
 | --- | --- | --- |
-| `welcome` | `room`, `map`, `you`, `players[]`, `chat_tail[]` | Full snapshot on join. |
+| `hello_ok` | `you` | Auth succeeded; client may now send `join`. |
+| `unauthorized` | `reason` | Auth failed; server closes the socket. |
+| `welcome` | `room`, `map`, `you`, `players[]`, `chat_tail[]` | Full room snapshot on `join`. |
 | `player_joined` / `player_left` | `player` / `id` | Roster deltas. |
 | `moved` | `id`, `x`, `y`, `facing` | Sent to everyone in the room, including the mover. |
 | `activity` | `id`, `state` | Coarse presence only. |
-| `chat` | `from`, `channel`, `text`, `at` | Room-scoped. |
+| `chat` | `from`, `channel`, `text`, `at` | Delivered room-wide (`room`) or within radius (`proximity`). |
 | `transition` | `room`, `spawn` | Portal crossed. |
-| `casino` | game state | Betting/round results. |
+| `casino_state` | `hand`, `dealer`, `bet`, `status`, `balance` | Authoritative Blackjack state and updated wallet balance. |
+| `arcade_state` | `game`, `board`, `score`, `status`, `best?` | Authoritative 2048 or Minesweeper board snapshot. |
+| `pong` | `t` | Mirrors client `ping`. |
 | `error` | `code`, `message` | Non-fatal, connection survives. |
 
 ## Presence path: local IPC, not HTTP
@@ -139,10 +152,10 @@ Restarts and deploys are made invisible rather than avoided.
 
 - The client reconnects with exponential backoff and jitter (0.5 s → 30 s,
   capped), re-authenticates with the stored token, and re-`join`s the same room.
-- The server holds no durable per-client state, so a reconnect is just a fresh
-  snapshot. Presence is re-derived from the next hook or reset to `idle`.
+- The server holds no durable per-client position state, so a reconnect is a
+  fresh snapshot. Presence is re-derived from the next hook or reset to `idle`.
 - A room that dies with the process is recreated on the next join; the plaza is
-  recreated on boot.
+  recreated on boot with its recent `room` chat tail hydrated from SQLite.
 
 ## Limits and backpressure
 
@@ -150,6 +163,7 @@ Restarts and deploys are made invisible rather than avoided.
 | --- | --- | --- |
 | Frame size | 8 KiB | Chat is 200 chars; nothing legitimate is larger. |
 | Steps per second | 10 | Matches realistic key repeat. |
+| Chat messages | 5 per 10 s | Prevents chat spam while allowing natural conversation. |
 | Connections per account | 2 | One client plus a reconnect overlap. |
 | Handshakes per IP | 10/min | Blunt but effective against connection floods. |
 | Send queue per client | bounded; drop on overflow | A stalled client must not slow a room. |
@@ -160,4 +174,4 @@ One shared vCPU handles this workload comfortably: messages are small, rooms are
 idle when nobody moves, and broadcasts are O(players) per event. At 200 players
 and 10 events/s that is ~2,000 outbound messages/s — well within a single Tokio
 process. Measure before adding processes, Redis, or pub/sub; none of those are
-in the v2.0 design.
+in the Phase 1 design.

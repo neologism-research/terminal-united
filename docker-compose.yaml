@@ -1,0 +1,41 @@
+# Local development Docker Compose for Terminal United.
+# Start Postgres for `cargo test` / `cargo run -p tu-server`:
+#   docker compose up -d postgres
+# (Set TU_PG_PORT=5435 if host port 5432 is already in use.)
+# Or run the whole stack in Docker:
+#   docker compose up --build
+
+services:
+  postgres:
+    image: postgres:19-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: terminal_united
+    ports:
+      - "${TU_PG_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d terminal_united"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  tu-server:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TU_BIND_ADDR: "0.0.0.0:8080"
+      DATABASE_URL: "postgres://postgres:postgres@postgres:5432/terminal_united"
+      RUST_LOG: "info"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

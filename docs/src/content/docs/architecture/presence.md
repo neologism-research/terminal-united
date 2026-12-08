@@ -8,7 +8,7 @@ also the only part that touches real work, so it is defined narrowly on purpose.
 
 ## The state
 
-A player's activity is one of five values:
+A player's activity is one of six values:
 
 | Value | Meaning | Avatar |
 | --- | --- | --- |

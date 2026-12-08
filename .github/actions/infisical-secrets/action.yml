@@ -1,0 +1,143 @@
+name: Fetch CI secrets from Infisical over NetBird
+description: Join NetBird ephemerally, export shared and app CI secrets from Infisical (pinned v0.43.30), mask values, and optionally disconnect.
+
+inputs:
+  netbird-setup-key:
+    description: Reusable + Ephemeral NetBird setup key
+    required: true
+  infisical-token:
+    description: Infisical Machine Identity token
+    required: true
+  infisical-domain:
+    description: Infisical API base URL (e.g. https://infisical.example.com/api)
+    required: true
+  shared-project-id:
+    description: Optional shared Infisical project ID exported first
+    required: false
+    default: ""
+  project-id:
+    description: App-specific Infisical project ID exported second
+    required: true
+  env:
+    description: Infisical environment slug
+    required: false
+    default: prod
+  secret-path:
+    description: Infisical folder path
+    required: false
+    default: /ci
+  wait-url:
+    description: Optional extra URL to verify reachability over NetBird
+    required: false
+    default: ""
+  keep-netbird:
+    description: Keep NetBird connected after exporting secrets (caller must disconnect)
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Connect to NetBird
+      shell: bash
+      env:
+        NETBIRD_SETUP_KEY: ${{ inputs.netbird-setup-key }}
+        INFISICAL_DOMAIN: ${{ inputs.infisical-domain }}
+        WAIT_URL: ${{ inputs.wait-url }}
+      run: |
+        set -euo pipefail
+        curl -fsSL https://pkgs.netbird.io/install.sh | sh
+        KEY_FILE="$(mktemp)"
+        chmod 600 "$KEY_FILE"
+        printf '%s' "$NETBIRD_SETUP_KEY" > "$KEY_FILE"
+        sudo netbird up \
+          --setup-key-file "$KEY_FILE" \
+          --hostname "gh-tu-${GITHUB_JOB}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+        rm -f "$KEY_FILE"
+
+        # Wait until NetBird peer routing to Infisical (and optional extra host) is live.
+        READY="false"
+        for _ in $(seq 1 20); do
+          if curl -fsS --max-time 3 -o /dev/null "${INFISICAL_DOMAIN%/}/status"; then
+            if [[ -z "$WAIT_URL" ]] || curl -sS --max-time 3 -o /dev/null "$WAIT_URL"; then
+              READY="true"
+              break
+            fi
+          fi
+          sleep 3
+        done
+        if [[ "$READY" != "true" ]]; then
+          echo "::error::Timed out waiting for NetBird routing to Infisical / registry"
+          exit 1
+        fi
+
+    - name: Export secrets from Infisical
+      shell: bash
+      env:
+        INFISICAL_TOKEN: ${{ inputs.infisical-token }}
+        INFISICAL_DOMAIN: ${{ inputs.infisical-domain }}
+        INFISICAL_SHARED_PROJECT_ID: ${{ inputs.shared-project-id }}
+        INFISICAL_PROJECT_ID: ${{ inputs.project-id }}
+        INFISICAL_ENV: ${{ inputs.env }}
+        INFISICAL_PATH: ${{ inputs.secret-path }}
+      run: |
+        set -euo pipefail
+        CLI_VERSION="0.43.30"
+        TMP_DIR="$(mktemp -d)"
+        trap 'rm -rf "$TMP_DIR"' EXIT
+
+        curl -fsSL "https://github.com/Infisical/cli/releases/download/v${CLI_VERSION}/cli_${CLI_VERSION}_linux_amd64.tar.gz" \
+          -o "${TMP_DIR}/infisical.tar.gz"
+        tar -xzf "${TMP_DIR}/infisical.tar.gz" -C "$TMP_DIR"
+
+        export_project() {
+          local pid="$1"
+          local label="$2"
+          local out="${TMP_DIR}/secrets-${label}.json"
+          local args=(
+            export
+            --domain "$INFISICAL_DOMAIN"
+            --token "$INFISICAL_TOKEN"
+            --env "$INFISICAL_ENV"
+            --path "$INFISICAL_PATH"
+            --format json
+            --include-imports
+            --silent
+            --telemetry=false
+          )
+          if [[ -n "$pid" ]]; then
+            args+=(--projectId "$pid")
+          fi
+
+          "${TMP_DIR}/infisical" "${args[@]}" > "$out"
+
+          local count
+          count="$(jq 'length' "$out")"
+          echo "Loaded ${count} secret(s) from Infisical [${label}] (${INFISICAL_ENV}:${INFISICAL_PATH})."
+
+          while IFS= read -r entry; do
+            local key val
+            key="$(jq -r '.key' <<< "$entry")"
+            val="$(jq -r '.value' <<< "$entry")"
+            if [[ -n "$val" ]]; then
+              while IFS= read -r line; do
+                [[ -n "$line" ]] && echo "::add-mask::${line}"
+              done <<< "$val"
+            fi
+            {
+              echo "${key}<<__INFISICAL_EOF__"
+              printf '%s\n' "$val"
+              echo "__INFISICAL_EOF__"
+            } >> "$GITHUB_ENV"
+          done < <(jq -c '.[]' "$out")
+        }
+
+        if [[ -n "$INFISICAL_SHARED_PROJECT_ID" ]]; then
+          export_project "$INFISICAL_SHARED_PROJECT_ID" "shared"
+        fi
+        export_project "$INFISICAL_PROJECT_ID" "app"
+
+    - name: Disconnect from NetBird
+      if: ${{ always() && inputs.keep-netbird != 'true' }}
+      shell: bash
+      run: sudo netbird down || true

@@ -3,6 +3,7 @@ import starlight from "@astrojs/starlight";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
+  site: "https://terminal-united.neologism.cc",
   integrations: [
     starlight({
       title: "Terminal United",
@@ -23,6 +24,9 @@ export default defineConfig({
             { label: "System", slug: "architecture/system" },
             { label: "Networking", slug: "architecture/networking" },
             { label: "World and maps", slug: "architecture/world" },
+            { label: "Chat & identity", slug: "architecture/chat-and-identity" },
+            { label: "Minigames & economy", slug: "architecture/minigames" },
+            { label: "UI & layouts", slug: "architecture/ui" },
             { label: "Integration surfaces", slug: "architecture/integration" },
             { label: "Presence model", slug: "architecture/presence" },
           ],
