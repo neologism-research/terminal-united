@@ -3,7 +3,7 @@ title: HTTP API
 description: REST endpoints exposed alongside the Colyseus WebSocket.
 ---
 
-The Express app and the Colyseus transport share one Node process, so all
+The Hono app and the Colyseus transport share one Node process, so all
 HTTP and WS traffic hits the same port (defaults to `2567`).
 
 ## Auth
@@ -26,8 +26,11 @@ Responses:
 
 ### `POST /auth/login`
 
-Same payload. `401` on bad credentials; `200` returns a fresh token bound to
-the user. Tokens are in-memory and rotate on every login.
+Same payload. `401` on bad credentials; `200` returns a Better Auth session
+token bound to the user.
+
+Better Auth's native handlers are also mounted under `GET|POST /api/auth/*`.
+The `/auth/*` routes are compatibility wrappers used by the terminal client.
 
 ## Clubhouse BBS
 

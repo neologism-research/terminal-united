@@ -15,8 +15,9 @@ hero:
 ---
 
 These docs cover the implementation that ships in this repository: a pnpm
-monorepo with a Colyseus authoritative server, a `terminal-kit` client, a
-Drizzle + Postgres persistence layer, a casino room running blackjack, and an
+monorepo with a Hono + Colyseus authoritative server, an Ink/React terminal
+client, Better Auth-backed player accounts, a Drizzle + Postgres persistence
+layer, walkable social rooms, blackjack, global chat, proximity chat, and an
 asynchronous Clubhouse BBS.
 
 Phases 1 through 4 from the roadmap are implemented and covered by tests.

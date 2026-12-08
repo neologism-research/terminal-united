@@ -6,8 +6,8 @@
   "scripts": {
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "dev:server": "pnpm --filter @tu/server dev",
-    "dev:client": "pnpm --filter @tu/client dev",
+    "server:dev": "pnpm --filter @tu/server dev",
+    "client:dev": "pnpm --filter @tu/client dev",
     "db:push": "pnpm --filter @tu/server db:push",
     "docs:dev": "pnpm --filter @tu/docs dev"
   },

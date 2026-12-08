@@ -9,8 +9,8 @@ description: LDtk-like hub.json, server-side collision, sidebar chat.
   layers.
 - Implement a parser in `packages/map-engine` validated by unit tests.
 - Have the server reject movement into wall tiles.
-- Render the map in the client using `terminal-kit` screen buffers with a
-  sidebar for chat and player roster.
+- Render the map in the client as one ANSI-colored string inside one Ink
+  `<Text>` node, with a sidebar for chat and player roster.
 
 ## Map format
 
@@ -55,12 +55,14 @@ and a `portals` lookup from tile-code → room name.
 
 ## Renderer
 
-`apps/client/src/renderer.ts` keeps a single `ScreenBuffer` and redraws on
-every state change. The right-hand 32-column sidebar shows:
+`apps/client/src/renderer.tsx` renders the map from React state by composing a
+single multi-line string, coloring glyphs with `chalk.hex(...)`, and passing it
+to one `<Text>` node. The right-hand 32-column sidebar shows:
 
 - Current room + the player's username and credit balance.
 - A live player roster.
-- A scrollable global chat tail (last `CHAT_HISTORY = 50` lines).
+- Global and proximity chat tails (last `CHAT_HISTORY = 50` state lines, plus
+  local proximity events).
 
 ## AI validation
 

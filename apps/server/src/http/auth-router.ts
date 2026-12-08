@@ -1,26 +1,48 @@
-import { Router, type Router as ExpressRouter } from "express";
-import { issueToken, loginUser, registerUser } from "../auth.js";
+import { Hono } from "hono";
+import { loginUser, registerUser } from "../auth.js";
 
-export const authRouter: ExpressRouter = Router();
+interface AuthBody {
+  username?: string;
+  password?: string;
+}
 
-authRouter.post("/register", async (req, res) => {
+export const authRouter = new Hono();
+
+authRouter.post("/register", async (context) => {
   try {
-    const { username, password } = req.body ?? {};
-    const user = await registerUser(username, password);
-    const token = issueToken(user.id);
-    res.json({ token, user });
-  } catch (e) {
-    res.status(400).json({ error: (e as Error).message });
+    const { username, password } = parseAuthBody(
+      await readJsonBody<AuthBody>(context.req),
+    );
+    return context.json(await registerUser(username, password));
+  } catch (error) {
+    return context.json({ error: (error as Error).message }, 400);
   }
 });
 
-authRouter.post("/login", async (req, res) => {
+authRouter.post("/login", async (context) => {
   try {
-    const { username, password } = req.body ?? {};
-    const user = await loginUser(username, password);
-    const token = issueToken(user.id);
-    res.json({ token, user });
-  } catch (e) {
-    res.status(401).json({ error: (e as Error).message });
+    const { username, password } = parseAuthBody(
+      await readJsonBody<AuthBody>(context.req),
+    );
+    return context.json(await loginUser(username, password));
+  } catch (error) {
+    return context.json({ error: (error as Error).message }, 401);
   }
 });
+
+function parseAuthBody(body: AuthBody): { username: string; password: string } {
+  return {
+    username: String(body.username ?? ""),
+    password: String(body.password ?? ""),
+  };
+}
+
+async function readJsonBody<T extends object>(req: {
+  json(): Promise<unknown>;
+}): Promise<T> {
+  try {
+    return (await req.json()) as T;
+  } catch {
+    return {} as T;
+  }
+}

@@ -1,6 +1,6 @@
 ---
 title: Testing strategy
-description: How the 27 unit tests stay deterministic without a live server.
+description: How the unit tests stay deterministic without a live server.
 ---
 
 Every workspace package owns a `tests/` directory with Vitest. Run the full
@@ -26,12 +26,10 @@ expect(playRound(draw).outcome).toBe("win");
 
 ## Auth — `apps/server/tests/auth.test.ts`
 
-A `vi.mock("../src/db/users.js", ...)` replaces the Drizzle user repository
-with an in-memory `Map<string, UserRow>`. The same module then drives
-validators, duplicate-username rejection, and password verification.
-
-Passwords use Node's built-in `scrypt`, so no native binaries are required
-in CI. The hash format is `scrypt$<salt-hex>$<hash-hex>`.
+Better Auth owns session and password persistence. The local unit tests keep
+auth deterministic by covering the compatibility layer: username/password
+validators and the deterministic username-to-local-email mapping used by the
+terminal login flow.
 
 ## Rooms — `apps/server/tests/{hub,casino}-room.test.ts`
 

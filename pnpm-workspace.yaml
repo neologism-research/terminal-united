@@ -13,6 +13,7 @@ onlyBuiltDependencies:
 allowBuilds:
   esbuild: true
   msgpackr-extract: true
+  node-pty: false
   sharp: true
 
 patchedDependencies:

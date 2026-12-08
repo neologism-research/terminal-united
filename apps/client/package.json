@@ -16,12 +16,15 @@
   "dependencies": {
     "@tu/map-engine": "workspace:*",
     "@tu/shared": "workspace:*",
+    "chalk": "^5.6.2",
     "colyseus.js": "^0.16.0",
-    "terminal-kit": "^3.1.2"
+    "ink": "^6.8.0",
+    "ink-gradient": "^4.0.0",
+    "react": "^19.2.6"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
-    "@types/terminal-kit": "^2.5.7",
+    "@types/react": "^19.2.14",
     "tsx": "^4.19.2",
     "typescript": "^5.6.3",
     "vitest": "^2.1.5"

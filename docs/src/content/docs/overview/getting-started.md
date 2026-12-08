@@ -21,8 +21,8 @@ pnpm install
 ```
 
 The repo enables `allowBuilds` for native packages in `pnpm-workspace.yaml`.
-First install will compile esbuild, sharp, and terminal dependencies when
-needed.
+First install will compile the approved native dependencies listed in
+`pnpm-workspace.yaml` when needed.
 
 ## Start the local database
 
@@ -46,7 +46,7 @@ Postgres database. Re-run any time you change the schema.
 ## Run the server
 
 ```sh
-pnpm dev:server
+pnpm server:dev
 ```
 
 The Colyseus server listens on `:2567` by default (`PORT` env var to change).
@@ -62,16 +62,19 @@ HTTP endpoints:
 In a second terminal:
 
 ```sh
-pnpm dev:client
+pnpm client:dev
 ```
 
 You'll see a CLI login prompt. Register or log in, and the terminal fills
 with the hub map. Controls:
 
 - `W A S D` or arrow keys — move
-- `T` — open chat input
-- `B` — open the Clubhouse BBS
-- Walk onto a `C` portal tile to enter the Casino
+- `T` — global chat input
+- `Y` — proximity chat input
+- `P` / Enter — interact with nearby terminals or tables
+- `C` — travel to the Casino
+- `B` — travel to the Clubhouse
+- Walk onto room portal tiles to travel between rooms
 - `Q` / `Ctrl-C` — quit
 
 ## Running tests

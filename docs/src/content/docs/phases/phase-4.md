@@ -5,17 +5,19 @@ description: CasinoRoom, blackjack betting, Clubhouse BBS.
 
 ## Goals
 
-- Add a `CasinoRoom` reachable by walking onto the casino portal in the hub.
+- Add walkable `CasinoRoom` and `ClubhouseRoom` spaces reachable through hub
+  portals or hotkeys.
 - Implement server-authoritative blackjack with wallet deductions enforced
   by the Drizzle user repository.
 - Add a `ForumPost` model and an HTTP-backed Clubhouse BBS UI.
 
 ## Hub → Casino transition
 
-When the player steps onto a `portalCasino` tile, `HubRoom` sends the
-`transition` message with `{ room: "casino" }`. The client leaves the hub
-room and `joinOrCreate`s the casino room using the same auth token, then
-spins up a small interactive blackjack UI (`apps/client/src/casino-ui.ts`).
+When the player steps onto a portal tile, the active walkable room sends the
+`transition` message with the target room name. The client leaves the current
+room and `joinOrCreate`s the next room using the same auth token. In the
+casino, the blackjack screen opens only after the player walks near a table and
+presses `P` / Enter.
 
 ## Blackjack engine
 
@@ -45,15 +47,15 @@ This means the database is the source of truth for credits, and the
 
 ## Clubhouse BBS
 
-The clubhouse is an HTTP-only feature — no Colyseus room. Routes live in
-`apps/server/src/http/bbs-router.ts`:
+The clubhouse is a walkable Colyseus room with an HTTP-backed BBS terminal.
+Routes live in `apps/server/src/http/bbs-router.ts`:
 
 - `GET /bbs` — newest 50 posts with author username.
 - `POST /bbs` — create a post with `Authorization: Bearer <token>`.
 
-The client overlay (`apps/client/src/bbs-ui.ts`) is opened from the hub by
-pressing `B`. It pauses the renderer, prints the post list, and accepts
-`N` to compose a new entry.
+The client screen (`apps/client/src/bbs-ui.tsx`) opens after the player walks
+near the clubhouse terminal and presses `P` / Enter. It accepts `N` to compose
+a new entry and `R` to refresh.
 
 ## AI validation
 

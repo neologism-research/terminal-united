@@ -22,14 +22,17 @@ export async function findUserByUsername(
 
 export async function createUser(args: {
   username: string;
-  passwordHash: string;
+  email?: string;
 }): Promise<UserRow> {
   const [user] = await db
     .insert(users)
     .values({
       id: randomUUID(),
+      name: args.username,
+      email:
+        args.email ?? `${args.username.toLowerCase()}@terminal-united.local`,
       username: args.username,
-      passwordHash: args.passwordHash,
+      displayUsername: args.username,
       walletBalance: DEFAULT_WALLET_BALANCE,
     })
     .returning();

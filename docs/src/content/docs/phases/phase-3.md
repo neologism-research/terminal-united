@@ -6,9 +6,10 @@ description: Drizzle schemas, CLI login, wallet bootstrap.
 ## Goals
 
 - Initialize Drizzle with the local Docker Postgres database.
-- Persist `User`, `Item`, `Inventory` (and `ForumPost` for Phase 4).
-- Add a CLI login prompt before the WebSocket connection.
-- Have the Colyseus room hydrate `walletBalance` from the database on join.
+- Persist Better Auth `User`, `Session`, `Account`, `Verification`, plus game
+   tables for items, inventory, and `ForumPost`.
+- Add an Ink login/register prompt before the WebSocket connection.
+- Have Colyseus rooms hydrate `walletBalance` from the database on join.
 
 ## Drizzle schema
 
@@ -18,8 +19,10 @@ Key fields:
 ```ts
 export const users = pgTable("users", {
   id: text("id").primaryKey(),
+   name: text("name").notNull(),
+   email: text("email").notNull().unique(),
   username: text("username").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
+   displayUsername: text("display_username").notNull(),
   walletBalance: integer("wallet_balance").notNull().default(500),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
@@ -32,24 +35,18 @@ docs can't drift.
 
 ## Auth flow
 
-1. The client renders the login prompt (`apps/client/src/login-prompt.ts`)
+1. The client renders the login prompt (`apps/client/src/login-prompt.tsx`)
    and `POST`s to `/auth/login` or `/auth/register`.
-2. The server hashes passwords with Node's built-in `scrypt` (no native
-   `argon2` dependency — keeps `pnpm install` clean and portable).
-3. A random hex token is issued and stored in an in-memory `Map<token,
-userId>` (`apps/server/src/auth.ts`).
+2. The compatibility route calls Better Auth's email/password + username APIs.
+3. Better Auth issues a session token persisted in the `sessions` table.
 4. The client passes the token in `client.joinOrCreate("hub", { token })`.
-5. `BaseRoom.onAuth` resolves the token, loads the `User`, and Colyseus
+5. `BaseRoom.onAuth` resolves the session token, loads the `User`, and Colyseus
    attaches that record as `client.auth`. `onJoin` reads `walletBalance` and
    seeds `PlayerState.balance`.
 
 ## AI validation
 
-`apps/server/tests/auth.test.ts` mocks `apps/server/src/db/users.ts` with an
-in-memory store and exercises:
+`apps/server/tests/auth.test.ts` exercises:
 
 - Username/password validators.
-- User creation with default wallet balance.
-- Duplicate-username rejection.
-- Correct vs. incorrect password login.
-- Token issuance and lookup.
+- Deterministic terminal username to Better Auth email mapping.

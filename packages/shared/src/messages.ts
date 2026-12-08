@@ -9,6 +9,7 @@ export interface MoveMessage {
 
 export interface ChatSendMessage {
   text: string;
+  channel?: "global" | "proximity";
 }
 
 export interface BetMessage {
@@ -28,8 +29,8 @@ export interface ChatEvent {
   text: string;
   /** Unix ms. */
   at: number;
-  /** "global" or "system". */
-  channel: "global" | "system";
+  /** "global", "proximity", or "system". */
+  channel: "global" | "proximity" | "system";
 }
 
 export interface CasinoResultEvent {

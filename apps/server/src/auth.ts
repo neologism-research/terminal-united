@@ -1,9 +1,19 @@
-import { randomBytes } from "node:crypto";
-import { createUser, findUserByUsername } from "./db/users.js";
-import { hashPassword, verifyPassword } from "./passwords.js";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { DEFAULT_WALLET_BALANCE } from "@tu/shared";
+import { betterAuth, type Auth, type BetterAuthOptions } from "better-auth";
+import { username } from "better-auth/plugins";
+import { and, eq, gt } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import {
+  isValidPassword,
+  isValidUsername,
+  usernameToEmail,
+} from "./auth-validation.js";
+import { db } from "./db/client.js";
+import * as schema from "./db/schema.js";
+import { sessions } from "./db/schema.js";
 
-/** Issued auth tokens (in-memory). Tokens are bound to user.id. */
-const tokens = new Map<string, string>();
+export { isValidPassword, isValidUsername } from "./auth-validation.js";
 
 export interface AuthedUser {
   id: string;
@@ -11,58 +21,129 @@ export interface AuthedUser {
   walletBalance: number;
 }
 
-export function isValidUsername(s: string): boolean {
-  return /^[a-zA-Z0-9_]{3,20}$/.test(s);
+export interface AuthResult {
+  token: string;
+  user: AuthedUser;
 }
 
-export function isValidPassword(s: string): boolean {
-  return typeof s === "string" && s.length >= 6 && s.length <= 200;
+const authOptions: BetterAuthOptions = {
+  baseURL: process.env.BETTER_AUTH_URL ?? "http://localhost:2567",
+  secret:
+    process.env.BETTER_AUTH_SECRET ?? "terminal-united-dev-secret-change-me-32",
+  database: drizzleAdapter(db, {
+    provider: "pg",
+    schema: {
+      ...schema,
+      user: schema.users,
+      session: schema.sessions,
+      account: schema.accounts,
+      verification: schema.verifications,
+    },
+  }),
+  advanced: {
+    database: {
+      generateId: () => randomUUID(),
+    },
+  },
+  emailAndPassword: {
+    enabled: true,
+    minPasswordLength: 6,
+    maxPasswordLength: 200,
+  },
+  user: {
+    additionalFields: {
+      walletBalance: {
+        type: "number",
+        required: true,
+        defaultValue: DEFAULT_WALLET_BALANCE,
+        input: false,
+      },
+    },
+  },
+  plugins: [
+    username({
+      minUsernameLength: 3,
+      maxUsernameLength: 20,
+      usernameValidator: isValidUsername,
+      displayUsernameValidator: isValidUsername,
+    }),
+  ],
+};
+
+export const auth: Auth<BetterAuthOptions> = betterAuth(authOptions);
+
+type BetterAuthUser = {
+  id: string;
+  username?: string | null;
+  displayUsername?: string | null;
+  name: string;
+  walletBalance?: number | null;
+};
+
+interface TerminalUnitedAuthApi {
+  signUpEmail(args: {
+    body: {
+      email: string;
+      name: string;
+      password: string;
+      username: string;
+      displayUsername: string;
+    };
+  }): Promise<{ token: string | null; user: BetterAuthUser }>;
+  signInUsername(args: {
+    body: { username: string; password: string };
+  }): Promise<{ token: string; user: BetterAuthUser }>;
 }
+
+const authApi = auth.api as unknown as TerminalUnitedAuthApi;
 
 export async function registerUser(
   username: string,
   password: string,
-): Promise<AuthedUser> {
+): Promise<AuthResult> {
   if (!isValidUsername(username)) throw new Error("invalid username");
   if (!isValidPassword(password)) throw new Error("invalid password");
-  const existing = await findUserByUsername(username);
-  if (existing) throw new Error("username taken");
-  const user = await createUser({
-    username,
-    passwordHash: hashPassword(password),
+  const result = await authApi.signUpEmail({
+    body: {
+      email: usernameToEmail(username),
+      name: username,
+      password,
+      username,
+      displayUsername: username,
+    },
   });
-  return {
-    id: user.id,
-    username: user.username,
-    walletBalance: user.walletBalance,
-  };
+  if (!result.token) throw new Error("session was not created");
+  return { token: result.token, user: toAuthedUser(result.user) };
 }
 
 export async function loginUser(
   username: string,
   password: string,
-): Promise<AuthedUser> {
-  const user = await findUserByUsername(username);
-  if (!user || !verifyPassword(password, user.passwordHash)) {
+): Promise<AuthResult> {
+  if (!isValidUsername(username) || !isValidPassword(password)) {
     throw new Error("invalid credentials");
   }
+  const result = await authApi.signInUsername({
+    body: { username, password },
+  });
+  return { token: result.token, user: toAuthedUser(result.user) };
+}
+
+export async function resolveToken(token: string): Promise<string | null> {
+  const trimmed = String(token ?? "").trim();
+  if (!trimmed) return null;
+  const [session] = await db
+    .select({ userId: sessions.userId })
+    .from(sessions)
+    .where(and(eq(sessions.token, trimmed), gt(sessions.expiresAt, new Date())))
+    .limit(1);
+  return session?.userId ?? null;
+}
+
+function toAuthedUser(user: BetterAuthUser): AuthedUser {
   return {
     id: user.id,
-    username: user.username,
-    walletBalance: user.walletBalance,
+    username: user.displayUsername ?? user.username ?? user.name,
+    walletBalance: user.walletBalance ?? DEFAULT_WALLET_BALANCE,
   };
-}
-
-export function issueToken(userId: string): string {
-  const tok = randomBytes(24).toString("hex");
-  tokens.set(tok, userId);
-  return tok;
-}
-
-export function resolveToken(token: string): string | null {
-  return tokens.get(token) ?? null;
-}
-
-export function revokeToken(token: string): void {
-  tokens.delete(token);
 }

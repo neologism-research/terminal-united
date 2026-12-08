@@ -3,32 +3,26 @@ import {
   MAX_BET,
   MIN_BET,
   ROOM_NAMES,
-  RoomState,
   type BetMessage,
   type CasinoResultEvent,
   type WelcomeEvent,
 } from "@tu/shared";
 import { findUserById, updateUserWalletBalance } from "../db/users.js";
 import { playRound, randomDraw, settle } from "../games/blackjack.js";
-import { BaseRoom } from "./base-room.js";
+import { getCasinoMap } from "../maps.js";
+import { WalkableRoom, type AuthedUser } from "./walkable-room.js";
 
-interface AuthedUser {
-  id: string;
-  username: string;
-  walletBalance: number;
-}
+const BLACKJACK_TABLE = { minX: 7, maxX: 17, minY: 4, maxY: 6 };
 
-export class CasinoRoom extends BaseRoom {
-  /** Constant spawn inside the casino map (single-room interior). */
-  private static SPAWN = { x: 5, y: 3 };
-
+export class CasinoRoom extends WalkableRoom {
   onCreate() {
-    this.setState(new RoomState());
-    this.state.roomName = ROOM_NAMES.casino;
-    this.registerChatHandler();
+    this.configureWalkableRoom(ROOM_NAMES.casino, getCasinoMap());
 
     this.onMessage<BetMessage>("bet", async (client, msg) => {
       await this.handleBet(client, msg);
+    });
+    this.onMessage("interact", (client) => {
+      this.handleInteract(client);
     });
   }
 
@@ -38,8 +32,8 @@ export class CasinoRoom extends BaseRoom {
       client,
       user.username,
       user.walletBalance,
-      CasinoRoom.SPAWN.x,
-      CasinoRoom.SPAWN.y,
+      this.map.spawn.x,
+      this.map.spawn.y,
     );
     const welcome: WelcomeEvent = {
       sessionId: client.sessionId,
@@ -51,6 +45,28 @@ export class CasinoRoom extends BaseRoom {
 
   onLeave(client: Client) {
     this.removePlayer(client);
+  }
+
+  handleInteract(client: Client) {
+    const player = this.state.players.get(client.sessionId);
+    if (!player) return;
+    if (!isNearRect(player.x, player.y, BLACKJACK_TABLE)) return;
+    client.send("casino:tables", {
+      tables: [
+        {
+          id: "main",
+          name: "Main Blackjack",
+          minBet: MIN_BET,
+          maxBet: MAX_BET,
+        },
+        {
+          id: "quiet",
+          name: "Quiet Blackjack",
+          minBet: MIN_BET,
+          maxBet: MAX_BET,
+        },
+      ],
+    });
   }
 
   /** Exposed for tests. */
@@ -93,4 +109,17 @@ export class CasinoRoom extends BaseRoom {
     };
     client.send("casino:result", result);
   }
+}
+
+function isNearRect(
+  x: number,
+  y: number,
+  rect: { minX: number; maxX: number; minY: number; maxY: number },
+): boolean {
+  return (
+    x >= rect.minX - 1 &&
+    x <= rect.maxX + 1 &&
+    y >= rect.minY - 1 &&
+    y <= rect.maxY + 1
+  );
 }

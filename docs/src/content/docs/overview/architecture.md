@@ -10,11 +10,11 @@ through `workspace:*` so types and constants stay in sync.
 
 ```text
 apps/
-  client/       # terminal-kit UI (login, hub renderer, casino UI, BBS UI)
-  server/       # Colyseus rooms + HTTP routes + Drizzle repositories
+  client/       # Ink terminal UI (login, hub renderer, casino UI, BBS UI)
+  server/       # Hono HTTP API + Colyseus rooms + Drizzle repositories
 packages/
   shared/       # @tu/shared — Colyseus schemas, constants, message types
-  map-engine/   # @tu/map-engine — LDtk parser + collision helpers + hub.json
+  map-engine/   # @tu/map-engine — LDtk parser + collision helpers + room maps
 docs/           # @tu/docs — this Astro Starlight site
 ```
 
@@ -23,15 +23,17 @@ step; `tsx` runs both apps from `src/` and Vitest picks up the same paths.
 
 ## Runtime topology
 
-```
+```text
    ┌──────────────────────────┐         ┌──────────────────────────────┐
-   │ Terminal (terminal-kit)  │  HTTP   │ Express                      │
-   │ apps/client              ├────────►│  /auth/{login,register}      │
-   │                          │         │  /bbs (GET, POST)            │
-   │                          │  WS     │ Colyseus                     │
-   │                          ├────────►│  Room: hub                    │
-   │                          │         │  Room: casino                 │
-  └──────────────────────────┘         │ Drizzle → Postgres (Docker)  │
+  │ Terminal (Ink/React)     │  HTTP   │ Hono                         │
+  │ apps/client              ├────────►│  /api/auth/* (Better Auth)   │
+  │                          │         │  /auth/{login,register}      │
+  │                          │         │  /bbs (GET, POST)            │
+  │                          │  WS     │ Colyseus                     │
+  │                          ├────────►│  Room: hub                    │
+  │                          │         │  Room: casino                 │
+  │                          │         │  Room: clubhouse              │
+  └──────────────────────────┘         │ Drizzle -> Postgres (Docker) │
                                         └──────────────────────────────┘
 ```
 
@@ -49,7 +51,8 @@ Room state is defined in `packages/shared/src/schemas.ts` using the
   - `players: MapSchema<PlayerState>`
   - `chat: ArraySchema<ChatMessageState>`
 - `PlayerState` — `username`, `x`, `y`, `facing`, `balance`
-- `ChatMessageState` — `from`, `text`, `at`
+- `ChatMessageState` — `from`, `text`, `at`, `channel`
 
-Both `HubRoom` and `CasinoRoom` extend a common `BaseRoom` that handles auth,
-chat, and the player schema lifecycle.
+`HubRoom`, `CasinoRoom`, and `ClubhouseRoom` share `WalkableRoom` movement and
+portal behavior. `BaseRoom` handles Better Auth token resolution, chat, and the
+player schema lifecycle.

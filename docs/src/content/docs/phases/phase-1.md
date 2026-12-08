@@ -1,6 +1,6 @@
 ---
 title: Phase 1 — Engine & Netcode Foundation
-description: pnpm workspace bootstrap, HubRoom, terminal-kit client, WASD.
+description: pnpm workspace bootstrap, HubRoom, Ink client, WASD.
 ---
 
 ## Goals
@@ -8,7 +8,7 @@ description: pnpm workspace bootstrap, HubRoom, terminal-kit client, WASD.
 - Initialize a pnpm workspace with `apps/server`, `apps/client`, and shared
   packages.
 - Set up Vitest for every workspace.
-- Stand up a Colyseus `HubRoom` and connect a `terminal-kit` client.
+- Stand up a Colyseus `HubRoom` and connect an Ink terminal client.
 - Render an `@` player token on a blank grid.
 - Drive movement with WASD/arrow keys via Colyseus messages.
 
@@ -22,11 +22,11 @@ description: pnpm workspace bootstrap, HubRoom, terminal-kit client, WASD.
 | Hub room               | `apps/server/src/rooms/hub-room.ts`                         |
 | Base room (auth, chat) | `apps/server/src/rooms/base-room.ts`                        |
 | Client entry           | `apps/client/src/index.ts`                                  |
-| Renderer               | `apps/client/src/renderer.ts`                               |
+| Renderer               | `apps/client/src/renderer.tsx`                              |
 
 ## How movement flows
 
-1. Client reads a key via `terminal-kit`'s `term.on("key", ...)`.
+1. Client reads a key via Ink's `useInput()` hook.
 2. Key is mapped to a `DirInput` (`up`/`down`/`left`/`right`).
 3. Client sends `room.send("move", { dir })`.
 4. `HubRoom.handleMove` validates and either mutates the player schema or

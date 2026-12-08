@@ -26,7 +26,7 @@ under `apps/server/src/rooms/` and gate it behind a new portal tile (e.g.
 - Finalize a deployment story (Docker Compose, env-driven config).
 - Tag a `v1.0.0` release.
 
-The Express/Colyseus split in the current server is already deploy-friendly:
+The Hono/Colyseus split in the current server is already deploy-friendly:
 a single Node process exposes both HTTP and the WebSocket transport on the
 same port, which is enough for a small Docker Compose stack with a Postgres
 volume.

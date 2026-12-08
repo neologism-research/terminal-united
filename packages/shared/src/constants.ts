@@ -13,6 +13,7 @@ export const DEFAULT_WALLET_BALANCE = 500;
 export const ROOM_NAMES = {
   hub: "hub",
   casino: "casino",
+  clubhouse: "clubhouse",
 } as const;
 
 export type RoomName = (typeof ROOM_NAMES)[keyof typeof ROOM_NAMES];
@@ -31,6 +32,7 @@ export type TileCode = (typeof TILE)[keyof typeof TILE];
 /** Limits */
 export const CHAT_MAX_LEN = 240;
 export const CHAT_HISTORY = 50;
+export const PROXIMITY_CHAT_RADIUS = 6;
 
 /** Casino limits */
 export const MIN_BET = 1;

@@ -14,17 +14,19 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.6.10",
     "@colyseus/core": "^0.16.5",
     "@colyseus/schema": "^3.0.0",
     "@colyseus/ws-transport": "^0.16.0",
+    "@hono/node-server": "^2.0.2",
     "@tu/map-engine": "workspace:*",
     "@tu/shared": "workspace:*",
+    "better-auth": "^1.6.10",
     "drizzle-orm": "^0.44.7",
-    "postgres": "^3.4.7",
-    "express": "^4.21.1"
+    "hono": "^4.12.18",
+    "postgres": "^3.4.7"
   },
   "devDependencies": {
-    "@types/express": "^4.17.21",
     "@types/node": "^22.9.0",
     "colyseus.js": "^0.16.0",
     "drizzle-kit": "^0.31.7",

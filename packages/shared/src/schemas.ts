@@ -1,4 +1,5 @@
-import { ArraySchema, MapSchema, Schema, schema } from "@colyseus/schema";
+import { schema } from "@colyseus/schema";
+export { ArraySchema, MapSchema, Schema } from "@colyseus/schema";
 
 /** Networked player state. */
 export const PlayerState = schema({
@@ -15,6 +16,7 @@ export const ChatMessageState = schema({
   from: "string",
   text: "string",
   at: "number",
+  channel: "string",
 });
 export type ChatMessageState = InstanceType<typeof ChatMessageState>;
 
@@ -25,5 +27,3 @@ export const RoomState = schema({
   chat: [ChatMessageState],
 });
 export type RoomState = InstanceType<typeof RoomState>;
-
-export { ArraySchema, MapSchema, Schema };

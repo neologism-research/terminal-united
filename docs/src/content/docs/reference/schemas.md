@@ -14,10 +14,10 @@ PlayerState {
   balance: number   // Credits; hydrated from User.walletBalance
 }
 
-ChatMessageState { from: string; text: string; at: number }
+ChatMessageState { from: string; text: string; at: number; channel: string }
 
 RoomState {
-  roomName: "hub" | "casino"
+  roomName: "hub" | "casino" | "clubhouse"
   players: MapSchema<PlayerState>
   chat: ArraySchema<ChatMessageState>  // capped at CHAT_HISTORY=50
 }
@@ -25,21 +25,22 @@ RoomState {
 
 ## Client → Server
 
-| Type   | Payload                                  | Where it goes |
-| ------ | ---------------------------------------- | ------------- |
-| `move` | `{ dir: "up"\|"down"\|"left"\|"right" }` | Hub only      |
-| `chat` | `{ text: string }`                       | Both rooms    |
-| `bet`  | `{ amount: number }`                     | Casino only   |
+- `move` — `{ dir: "up"|"down"|"left"|"right" }` to walkable rooms.
+- `chat` — `{ text: string, channel?: "global"|"proximity" }` to walkable
+  rooms.
+- `interact` — `{}` to casino and clubhouse room interactions.
+- `bet` — `{ amount: number }` to the casino room.
 
 ## Server → Client
 
-| Type            | Payload                    | Notes                           |
-| --------------- | -------------------------- | ------------------------------- |
-| `welcome`       | `WelcomeEvent`             | Sent on join                    |
-| `transition`    | `{ room: string }`         | Triggered by portal tiles       |
-| `chat`          | n/a — chat flows via state | The renderer reads `state.chat` |
-| `casino:result` | `CasinoResultEvent`        | Win/lose/push + new balance     |
-| `error`         | `{ error: string }`        | Bet validation failures         |
+- `welcome` — `WelcomeEvent`, sent on join.
+- `transition` — `{ room: string }`, triggered by portal tiles.
+- `chat:event` — `ChatEvent`, local proximity chat delivery.
+- `casino:tables` — `{ tables: CasinoTable[] }`, sent when near a blackjack
+  table.
+- `bbs:open` — `{}`, sent when near the BBS terminal.
+- `casino:result` — `CasinoResultEvent`, win/lose/push plus new balance.
+- `error` — `{ error: string }`, bet validation failures.
 
 ### Event shapes
 
