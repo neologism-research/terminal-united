@@ -27,7 +27,7 @@ description: The runtime topology, the components, and why the server is authori
 
 ### Client (`tu`)
 
-One Ink/React terminal app with two layouts:
+One ratatui terminal app with two layouts:
 
 - **Pane** — chosen automatically from the terminal width. Mini-map, roster with
   per-player activity, chat tail, and a key to expand a minigame.
@@ -74,14 +74,34 @@ agent's process never talks to a room, and the room never parses agent output.
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Client TUI | Ink + React | Declarative layout that adapts to terminal size; mature CLI ecosystem. |
-| Transport | WebSocket room protocol | Bidirectional, state-sync oriented. |
-| HTTP | A small Node HTTP app | Auth, BBS, presence. |
-| Auth | Session tokens | One identity shared by client and hook. |
-| Store | Postgres | Accounts, wallets, posts. |
+| Language | Rust | Single static binary, no runtime dependency; strong terminal and async ecosystems. |
+| Client TUI | ratatui | Immediate-mode rendering with constraint-based layout, so one binary serves both pane and fullscreen widths. |
+| Runtime | Tokio | Async runtime shared by the client socket, the HTTP routes, and room tasks. |
+| Transport | WebSocket | Room state over one persistent connection; deltas, not polling. |
+| HTTP | axum | Auth, the BBS, and `POST /presence`, in the same process as the rooms. |
+| Auth | Session tokens | One identity shared by the client and the hook binary. |
+| Store | Postgres via sqlx | Accounts, wallets, and posts. Presence stays in memory, never in the database. |
+| Serde | serde | Wire types shared between client, server, and hook. |
 
-The exact libraries are an implementation decision, not a product one; the
-constraints above are what matter. Anything that satisfies them is acceptable.
+The exact crates are an implementation decision, not a product one; the
+constraints above are what matter.
+
+## Repository shape (target)
+
+A single Cargo workspace:
+
+```text
+crates/
+  shared/     wire types, presence enum, protocol constants
+  map-engine/ map parsing and collision
+apps/
+  server/     axum + WebSocket rooms, store
+  cli/        tu, tu world, tu hook (one binary, subcommands)
+docs/         this site (tooling, not part of the shipped product)
+```
+
+The client and hook ship as one binary: `tu` with subcommands. The server is a
+separate binary from the same workspace.
 
 ## Growth path
 

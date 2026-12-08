@@ -26,7 +26,7 @@ agent blocking or finishing.
 
 ## Slice 2 — Pane client and a playable minigame
 
-- Responsive Ink layout: pane mode and world mode from one app.
+- Responsive ratatui layout: pane mode and world mode from one app.
 - Blackjack playable in a narrow split against the dealer.
 - Roster with per-player activity, and a chat tail.
 
@@ -47,7 +47,8 @@ entertained, and see each other's presence when they start work again.
 
 - opencode and Antigravity hook/plugin adapters, verified against their docs.
 - Additional rooms and minigames.
-- Distribution: a packaged binary so Node is not a prerequisite.
+- Distribution: prebuilt binaries for the common platforms, so a Rust toolchain
+  is not a prerequisite.
 - herdr verification and any portable polish it needs.
 
 ## Explicit non-goals for v2.0

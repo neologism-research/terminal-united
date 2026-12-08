@@ -100,3 +100,18 @@ requiring a crowd. Presence is additive, never required.
 
 **Consequences.** No presence history, no analytics. This is what makes the
 privacy contract defensible.
+
+## ADR-010 — Rust for all product code
+
+**Context.** v1 was implemented in Rust, then rewritten in Node/TypeScript. v2
+rejects JavaScript/TypeScript for the product.
+
+**Decision.** All product code is Rust, in one Cargo workspace. `tu` (client and
+world layouts) and `tu hook` are one binary; the server is a second binary. The
+documentation site is Astro and built with pnpm — that is tooling, not part of
+the shipped product.
+
+**Consequences.** Users need no Node runtime, and prebuilt binaries are
+straightforward. The Node-only room framework used in v1 cannot be reused, so
+the authoritative room server is written in Rust on Tokio and WebSocket. v1's
+Rust code is not ported either: v2 is written clean against this design.

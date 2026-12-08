@@ -56,5 +56,5 @@ the protocol details and the degradation ladder.
 
 - An online connection. The world is shared and server-authoritative.
 - A terminal that can render ANSI colour and run an interactive TUI in a pane.
-- Node.js 20+ if you run the client from source (a packaged binary is a later
-  goal, not a v2.0 requirement).
+- A prebuilt `tu` binary, or a Rust toolchain to build from source. (Packaged
+  binaries are a later goal, not a v2.0 requirement.)
