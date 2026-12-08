@@ -7,23 +7,47 @@ A social terminal hangout that lives in a pane beside your coding agent.
 
 ## Install & Play
 
-Run instantly with `npx` (or install globally with `npm` / `pnpm` / `bun`):
+Pick whichever installer you prefer (macOS Apple Silicon / Intel & Linux x86_64 / ARM64):
+
+### npm / npx
 
 ```sh
 npx terminal-club
-```
-
-Or install globally so `terminal-club` (and `tu`) are always on your `PATH`:
-
-```sh
+# Or install globally:
 npm install -g terminal-club
-terminal-club
 ```
 
-Or launch fullscreen World mode:
+### Homebrew
 
 ```sh
-terminal-club world
+brew install neologism-research/tap/terminal-club
+```
+
+### Packslip / mise (Sigstore-verified)
+
+```sh
+packslip install github.com/neologism-research/terminal-united
+# Or with mise:
+mise use -g github:neologism-research/terminal-united
+```
+
+### Shell installer
+
+```sh
+curl -fsSL https://terminal-united.neologism.cc/install.sh | sh
+```
+
+### From source (Cargo)
+
+```sh
+cargo install --git https://github.com/neologism-research/terminal-united tu
+```
+
+Then run:
+
+```sh
+terminal-club        # responsive pane / world mode (or `tu`)
+terminal-club world  # fullscreen World mode
 ```
 
 On your first run, pick a handle — an opaque session token is saved locally (`~/.config/tu/session.json`, mode `0600`) so subsequent runs drop you straight into the Plaza.

@@ -11,7 +11,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
@@ -69,6 +69,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -82,6 +84,12 @@ jobs:
       - name: Generate SHA256SUMS.txt
         working-directory: artifacts
         run: sha256sum tu-*.tar.gz > SHA256SUMS.txt
+
+      - name: Upload SHA256SUMS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sha256sums
+          path: artifacts/SHA256SUMS.txt
 
       - name: Create or update GitHub Release
         env:
@@ -97,6 +105,72 @@ jobs:
               --title "Terminal Club ${TAG}" \
               --generate-notes
           fi
+
+  packslip:
+    name: Sign Packslip Manifest
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve release tag and source commit
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          COMMIT="$(git rev-parse "${TAG}^{commit}" 2>/dev/null || echo "$GITHUB_SHA")"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
+
+      - name: Generate and sign packslip bundle
+        id: packslip
+        uses: jdx/packslip@693d02c49f6e1c8a0cc797472dc3fa53f0a6c955 # v1.9.1
+        with:
+          tag: ${{ steps.release.outputs.tag }}
+          commit: ${{ steps.release.outputs.commit }}
+          download: tu-*.tar.gz
+          bin: tu
+          upload: false
+
+      - name: Upload signed packslip bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: packslip-bundle
+          path: ${{ steps.packslip.outputs.bundle }}
+          if-no-files-found: error
+
+  publish-packslip:
+    name: Publish Packslip Bundle
+    needs: packslip
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Download signed packslip bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: packslip-bundle
+          path: packslip
+
+      - name: Attach packslip.sigstore.json to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          test -f packslip/packslip.sigstore.json
+          gh release upload "$TAG" packslip/packslip.sigstore.json \
+            --repo "$GITHUB_REPOSITORY" --clobber
 
   publish-npm:
     name: Publish npm packages (terminal-club)
@@ -177,3 +251,75 @@ jobs:
             terminal-club; do
             publish_pkg "npm-dist/${pkg}"
           done
+
+  publish-homebrew:
+    name: Update Homebrew Tap
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Download SHA256SUMS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: sha256sums
+          path: artifacts
+
+      - name: Generate Homebrew formula
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          node scripts/generate-homebrew-formula.mjs \
+            --version "$TAG" \
+            --checksums artifacts/SHA256SUMS.txt \
+            --out dist/terminal-club.rb
+
+      - name: Fetch CI secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          netbird-setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          infisical-token: ${{ secrets.INFISICAL_TOKEN }}
+          infisical-domain: ${{ vars.INFISICAL_DOMAIN }}
+          shared-project-id: ${{ vars.INFISICAL_SHARED_PROJECT_ID }}
+          project-id: ${{ vars.INFISICAL_PROJECT_ID }}
+          env: prod
+          secret-path: /ci
+
+      - name: Push formula to neologism-research/homebrew-tap
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${HOMEBREW_TAP_TOKEN:-}" ]]; then
+            echo "::warning::HOMEBREW_TAP_TOKEN is not configured in Infisical (prod:/ci); skipping Homebrew tap update."
+            exit 0
+          fi
+
+          TAG="${{ inputs.tag || github.ref_name }}"
+          TMP_TAP="$(mktemp -d)"
+          trap 'rm -rf "$TMP_TAP"' EXIT
+
+          git clone "https://x-access-token:${HOMEBREW_TAP_TOKEN}@github.com/neologism-research/homebrew-tap.git" "$TMP_TAP"
+          mkdir -p "${TMP_TAP}/Formula"
+          cp dist/terminal-club.rb "${TMP_TAP}/Formula/terminal-club.rb"
+
+          cd "$TMP_TAP"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet && [[ -z "$(git status --porcelain)" ]]; then
+            echo "Homebrew formula already up to date for ${TAG}."
+            exit 0
+          fi
+
+          git add Formula/terminal-club.rb
+          git commit -m "terminal-club ${TAG}"
+          git push origin HEAD

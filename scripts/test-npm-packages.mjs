@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Verifies the npm package builder and CLI launcher shim end-to-end
- * by staging a mock platform package for the current host and executing it.
+ * Verifies the npm package builder, CLI launcher shim, and Homebrew formula
+ * generator end-to-end.
  */
 
 import assert from "node:assert/strict";
@@ -10,6 +10,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { buildNpmPackages, TARGETS } from "./build-npm-packages.mjs";
+import { parseChecksums, renderFormula } from "./generate-homebrew-formula.mjs";
 
 const hostKey = `${process.platform}-${process.arch}`;
 const hostTarget = TARGETS.find(
@@ -77,7 +78,22 @@ try {
   assert.equal(metaPkg.version, "0.2.0");
   assert.equal(metaPkg.optionalDependencies[hostTarget.pkgName], "0.2.0");
 
-  console.log(`PASS: npm package builder & launcher verified for ${hostKey}`);
+  // Verify Homebrew formula generation
+  const fakeChecksums = parseChecksums(
+    [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  tu-aarch64-apple-darwin.tar.gz",
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb  tu-x86_64-apple-darwin.tar.gz",
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc  tu-aarch64-unknown-linux-gnu.tar.gz",
+      "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd  tu-x86_64-unknown-linux-gnu.tar.gz",
+    ].join("\n")
+  );
+  const formula = renderFormula({ tag: "v0.2.0", checksums: fakeChecksums });
+  assert.match(formula, /class TerminalClub < Formula/);
+  assert.match(formula, /version "0\.2\.0"/);
+  assert.match(formula, /sha256 "aaaa/);
+  assert.match(formula, /bin\.install_symlink bin\/"tu" => "terminal-club"/);
+
+  console.log(`PASS: npm packaging, launcher, and Homebrew formula verified for ${hostKey}`);
 } finally {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 }
