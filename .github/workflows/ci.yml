@@ -56,7 +56,7 @@ jobs:
         run: cargo test --workspace
 
   docs:
-    name: Docs build
+    name: Docs & npm packaging
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -71,6 +71,9 @@ jobs:
         with:
           node-version: "22"
           cache: pnpm
+
+      - name: Test npm packaging & CLI shim
+        run: node scripts/test-npm-packages.mjs
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

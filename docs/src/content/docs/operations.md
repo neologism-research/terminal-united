@@ -21,7 +21,7 @@ you do not need rolling deploys, blue/green, or a load balancer for Phase 1.
 
 ```text
 Internet ──▶ Cloudflare Edge
-              ├── terminal-united.neologism.cc ──▶ Cloudflare Workers (docs + install.sh)
+              ├── terminal-united.neologism.cc ──▶ Cloudflare Workers (docs)
               └── tu.neologism.cc ───────────────▶ Cloudflare Tunnel ──▶ Traefik (:443)
                                                                           │ (dokploy-network)
                                                                    tu-server (:8080) ──▶ Alloy (:4318 OTLP)
@@ -101,6 +101,8 @@ structured JSON stdout logging with no-op metrics.
    untouched). Existing sockets drop cleanly.
 4. Clients reconnect with exponential backoff, re-auth, re-`join`, and get a
    fresh room snapshot.
+5. `Release CLI` cross-builds macOS & Linux binaries, publishes GitHub Release
+   archives, and publishes `terminal-club` + platform packages to npm.
 
 Expected user-visible impact: a short pause and a redraw.
 

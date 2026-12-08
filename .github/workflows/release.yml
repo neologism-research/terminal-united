@@ -94,6 +94,86 @@ jobs:
           else
             gh release create "$TAG" \
               artifacts/tu-*.tar.gz artifacts/SHA256SUMS.txt \
-              --title "Terminal United ${TAG}" \
+              --title "Terminal Club ${TAG}" \
               --generate-notes
           fi
+
+  publish-npm:
+    name: Publish npm packages (terminal-club)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Build npm packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${{ inputs.tag || github.ref_name }}"
+          node scripts/build-npm-packages.mjs \
+            --version "$TAG" \
+            --artifacts artifacts \
+            --out npm-dist
+
+      - name: Fetch CI secrets from Infisical
+        uses: ./.github/actions/infisical-secrets
+        with:
+          netbird-setup-key: ${{ secrets.NETBIRD_SETUP_KEY }}
+          infisical-token: ${{ secrets.INFISICAL_TOKEN }}
+          infisical-domain: ${{ vars.INFISICAL_DOMAIN }}
+          shared-project-id: ${{ vars.INFISICAL_SHARED_PROJECT_ID }}
+          project-id: ${{ vars.INFISICAL_PROJECT_ID }}
+          env: prod
+          secret-path: /ci
+
+      - name: Publish packages to npm
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ env.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "::warning::NPM_TOKEN is not configured in Infisical (prod:/ci); skipping npm publish."
+            exit 0
+          fi
+
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+
+          publish_pkg() {
+            local dir="$1"
+            local name
+            name="$(jq -r '.name' "${dir}/package.json")"
+            if npm view "${name}@${VERSION}" version >/dev/null 2>&1; then
+              echo "Already published: ${name}@${VERSION} (skipping)"
+              return 0
+            fi
+            echo "Publishing ${name}@${VERSION}..."
+            npm publish "$dir" --access public --provenance
+          }
+
+          for pkg in \
+            terminal-club-darwin-arm64 \
+            terminal-club-darwin-x64 \
+            terminal-club-linux-x64 \
+            terminal-club-linux-arm64 \
+            terminal-club; do
+            publish_pkg "npm-dist/${pkg}"
+          done

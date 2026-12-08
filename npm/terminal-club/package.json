@@ -1,0 +1,44 @@
+{
+  "name": "terminal-club",
+  "version": "0.2.0",
+  "description": "Multiplayer terminal lounge with walkable rooms, chat, Blackjack, 2048, Minesweeper, BBS, and AI agent presence.",
+  "license": "MIT",
+  "homepage": "https://terminal-united.neologism.cc",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/neologism-research/terminal-united.git"
+  },
+  "bugs": {
+    "url": "https://github.com/neologism-research/terminal-united/issues"
+  },
+  "keywords": [
+    "terminal",
+    "tui",
+    "multiplayer",
+    "chat",
+    "blackjack",
+    "2048",
+    "minesweeper",
+    "bbs",
+    "cli",
+    "claude-code",
+    "codex"
+  ],
+  "bin": {
+    "terminal-club": "bin/terminal-club.js",
+    "tu": "bin/terminal-club.js"
+  },
+  "files": [
+    "bin/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "terminal-club-darwin-arm64": "0.2.0",
+    "terminal-club-darwin-x64": "0.2.0",
+    "terminal-club-linux-x64": "0.2.0",
+    "terminal-club-linux-arm64": "0.2.0"
+  }
+}

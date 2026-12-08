@@ -1,4 +1,4 @@
-# Terminal United
+# Terminal Club
 
 A social terminal hangout that lives in a pane beside your coding agent.
 
@@ -7,15 +7,23 @@ A social terminal hangout that lives in a pane beside your coding agent.
 
 ## Install & Play
 
+Run instantly with `npx` (or install globally with `npm` / `pnpm` / `bun`):
+
 ```sh
-curl -fsSL https://terminal-united.neologism.cc/install.sh | sh
-tu
+npx terminal-club
+```
+
+Or install globally so `terminal-club` (and `tu`) are always on your `PATH`:
+
+```sh
+npm install -g terminal-club
+terminal-club
 ```
 
 Or launch fullscreen World mode:
 
 ```sh
-tu world
+terminal-club world
 ```
 
 On your first run, pick a handle — an opaque session token is saved locally (`~/.config/tu/session.json`, mode `0600`) so subsequent runs drop you straight into the Plaza.
@@ -27,7 +35,7 @@ On your first run, pick a handle — an opaque session token is saved locally (`
 tu hook --agent claude install
 tu hook --agent codex install
 
-# Reversible uninstall (removes only Terminal United entries):
+# Reversible uninstall (removes only Terminal Club entries):
 tu hook --agent claude uninstall
 ```
 
@@ -63,6 +71,7 @@ TU_SERVER_URL=http://127.0.0.1:8080 cargo run -p tu -- world
 - `crates/map-engine` — Compiled room maps (`plaza`, `casino`, `arcade`, `clubhouse`), startup validation, collision, portals, interactables.
 - `apps/server` (`tu-server`) — Axum HTTP API (`/api/auth/claim`, `/api/bbs`, `/api/arcade/leaderboard`, `/health`), WebSocket transport, per-room Tokio actors, Blackjack / 2048 / Minesweeper engines, PostgreSQL (`sqlx`) store.
 - `apps/cli` (`tu`) — Responsive `ratatui` TUI (Pane mode `< 88 cols`, World mode `≥ 88 cols`), local Unix presence socket, `tu hook`, OSC 7501 emitter, automatic WebSocket reconnect.
+- `npm/terminal-club` — Zero-postinstall npm meta package (`terminal-club`) delegating to per-platform optional native binary packages (`terminal-club-{darwin,linux}-{arm64,x64}`).
 - `docs` — Astro + Starlight Phase 1 design record (`pnpm docs:dev`, `pnpm docs:build`), deployed to Cloudflare Workers Static Assets (`docs/wrangler.jsonc`).
 - `docker/compose.prod.yaml` — Production Compose stack for Dokploy + Traefik + PostgreSQL.
 
@@ -73,5 +82,6 @@ docker compose up -d postgres
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+node scripts/test-npm-packages.mjs
 pnpm docs:build
 ```
