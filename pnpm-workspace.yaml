@@ -1,6 +1,4 @@
 packages:
-  - apps/*
-  - packages/*
   - docs
 
 blockExoticSubdeps: false
@@ -8,11 +6,11 @@ autoInstallPeers: false
 
 onlyBuiltDependencies:
   - esbuild
-  - msgpackr-extract
+  - sharp
 
 allowBuilds:
   esbuild: true
-  msgpackr-extract: true
+  msgpackr-extract: set this to true or false
   sharp: true
 
 patchedDependencies:

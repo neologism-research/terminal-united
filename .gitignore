@@ -1,10 +1,8 @@
 node_modules/
 dist/
+docs/dist/
+.astro/
+.cache/
 *.log
 .env
-.cache/
-data/
 .DS_Store
-.astro/
-docs/dist/
-.cache

@@ -5,37 +5,28 @@ import { defineConfig } from "astro/config";
 export default defineConfig({
   integrations: [
     starlight({
-      title: "Terminal United — Dev Docs",
+      title: "Terminal United",
       description:
-        "Internal development documentation for the Terminal United project.",
+        "Design and architecture for a social terminal hangout that lives beside your coding agent.",
       sidebar: [
         {
-          label: "Overview",
+          label: "Start here",
           items: [
-            { label: "Introduction", slug: "overview/introduction" },
-            { label: "Architecture", slug: "overview/architecture" },
-            { label: "Getting Started", slug: "overview/getting-started" },
+            { label: "Vision", slug: "vision" },
+            { label: "What it is", slug: "overview/what-is-it" },
+            { label: "A session", slug: "overview/session-loop" },
           ],
         },
         {
-          label: "Phases",
+          label: "Architecture",
           items: [
-            { label: "Phase 1 — Engine & Netcode", slug: "phases/phase-1" },
-            { label: "Phase 2 — Map & Layout", slug: "phases/phase-2" },
-            { label: "Phase 3 — Persistence", slug: "phases/phase-3" },
-            { label: "Phase 4 — Economy & BBS", slug: "phases/phase-4" },
-            { label: "Future: Phases 5–6", slug: "phases/future" },
+            { label: "System", slug: "architecture/system" },
+            { label: "Integration surfaces", slug: "architecture/integration" },
+            { label: "Presence model", slug: "architecture/presence" },
           ],
         },
-        {
-          label: "Reference",
-          items: [
-            { label: "Packages", slug: "reference/packages" },
-            { label: "Schemas & Messages", slug: "reference/schemas" },
-            { label: "HTTP API", slug: "reference/http-api" },
-            { label: "Testing", slug: "reference/testing" },
-          ],
-        },
+        { label: "Decisions", slug: "decisions" },
+        { label: "Roadmap", slug: "roadmap" },
       ],
     }),
   ],

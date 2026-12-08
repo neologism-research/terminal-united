@@ -1,0 +1,102 @@
+---
+title: Decisions
+description: The choices already locked in for v2, in ADR form.
+---
+
+Each decision below is settled. If one is reopened, record why in a new entry
+rather than editing history.
+
+## ADR-001 — Rewrite v2 docs-first, preserve v1 on `legacy/v1`
+
+**Context.** v1 was written twice (a Rust implementation, then a Node one) and
+carried a large uncommitted refactor. The product direction changed from
+"destination MMORPG" to "companion that lives beside an agent."
+
+**Decision.** Freeze v1 on a `legacy/v1` branch, including all uncommitted work.
+Build v2 from documentation first; no code until the design is written down.
+
+**Consequences.** History is preserved and recoverable. v2's first artifact is
+this site, not a repository skeleton. Reuse from v1 is allowed but must be
+re-justified against the new thesis.
+
+## ADR-002 — Online-only
+
+**Context.** A local single-player fallback was considered.
+
+**Decision.** No offline mode. The world is server-authoritative and shared.
+
+**Consequences.** A connection is required to play. Presence, chat, and
+minigames all assume a server. Cold start becomes a first-class design problem
+rather than something a local mode hides.
+
+## ADR-003 — Pane-first, responsive client
+
+**Context.** v1 was a fullscreen TUI you switched into, which conflicts with
+running beside an agent.
+
+**Decision.** One client with layouts chosen by pane width. `tu` opens the pane
+layout; `tu world` is the fullscreen layout of the same app.
+
+**Consequences.** The game never takes over the terminal by default. Layout work
+must keep both widths usable. Minigames need a compact presentation.
+
+## ADR-004 — Portable integration only
+
+**Context.** Rex exposes a rich server API, and some agents expose ACP.
+
+**Decision.** Integrate via generic terminal protocols (OSC 7501) and agent
+lifecycle hooks. Do not depend on a specific terminal's control API.
+
+**Consequences.** Works across Rex, herdr, tmux, and others, with graceful
+degradation. Some per-terminal polish (layout sync, pane introspection) is
+deliberately left out.
+
+## ADR-005 — Shared-coarse presence
+
+**Context.** Presence could be private, detailed, or coarse-and-shared.
+
+**Decision.** Nearby players see coarse activity only
+(`working` / `blocked` / `idle` / `done` / `error` / `off`). No tool names, no
+content.
+
+**Consequences.** Coordination becomes possible without surveillance. The
+privacy contract in [Presence model](/architecture/presence/) is binding.
+
+## ADR-006 — The agent is not a player
+
+**Context.** An MCP surface could let the agent act in the world.
+
+**Decision.** No agent-driven actions. The agent influences only how the player
+appears.
+
+**Consequences.** The game stays about people. MCP/ACP may be revisited only if
+the thesis changes.
+
+## ADR-007 — One persistent plaza
+
+**Context.** Per-instance rooms are the default in many room frameworks and make
+the world feel empty.
+
+**Decision.** The main plaza is always alive server-side, independent of player
+count.
+
+**Consequences.** Room lifecycle is managed explicitly. Chat history and
+presence survive quiet periods.
+
+## ADR-008 — Minigames must work solo
+
+**Context.** A social-only game has nothing to offer a lone early player.
+
+**Decision.** Every minigame is complete and fun with one player.
+
+**Consequences.** Blackjack is dealer-based; the BBS is read-and-post without
+requiring a crowd. Presence is additive, never required.
+
+## ADR-009 — Presence is ephemeral
+
+**Context.** Persisting activity could enable history, streaks, or analytics.
+
+**Decision.** Presence is in-memory only and dropped on disconnect.
+
+**Consequences.** No presence history, no analytics. This is what makes the
+privacy contract defensible.

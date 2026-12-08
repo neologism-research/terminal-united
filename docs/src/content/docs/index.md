@@ -1,24 +1,35 @@
 ---
 title: Terminal United
-description: Internal development docs for the Terminal United terminal MMORPG.
+description: A social terminal hangout that lives in a pane beside your coding agent.
 template: splash
 hero:
-  tagline: A casual, social MMORPG that lives inside your terminal.
+  tagline: A social terminal hangout that lives in a pane beside your coding agent.
   actions:
-    - text: Get Started
-      link: /overview/getting-started/
+    - text: Read the vision
+      link: /vision/
       icon: right-arrow
       variant: primary
     - text: Architecture
-      link: /overview/architecture/
+      link: /architecture/system/
       icon: open-book
 ---
 
-These docs cover the implementation that ships in this repository: a pnpm
-monorepo with a Colyseus authoritative server, a `terminal-kit` client, a
-Drizzle + Postgres persistence layer, a casino room running blackjack, and an
-asynchronous Clubhouse BBS.
+## What this is
 
-Phases 1 through 4 from the roadmap are implemented and covered by tests.
-Phases 5 (PvE Dungeons) and 6 (Monetization & Polish) are intentionally left
-as scaffolding work for a future iteration.
+Terminal United is a small, online, social world that shares a terminal window
+with your coding agent. Agent work is full of waiting, and the plaza is
+somewhere to be while it runs. Your character's state mirrors your agent's
+coarse activity — working, blocked, idle — so the room feels occupied and you
+can see at a glance who is heads-down and who is free.
+
+This site is the design record for the v2 rewrite. The build starts from
+documentation: the decisions here are settled before any code is written.
+
+## Start here
+
+- [Vision & product thesis](/vision/) — why this exists at all.
+- [What it is](/overview/what-is-it/) — the product in concrete terms.
+- [A session](/overview/session-loop/) — what using it actually looks like.
+- [Architecture](/architecture/system/) — how the pieces fit.
+- [Decisions](/decisions/) — the choices we have already locked in.
+- [Roadmap](/roadmap/) — the slices we intend to build, in order.
