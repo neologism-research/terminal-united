@@ -219,6 +219,7 @@ impl App {
                 self.speech_bubbles.clear();
                 self.connected = true;
                 self.connection_note = "online".to_owned();
+                self.status_banner = Some(format!("Entered {}", room.display_name()));
                 effects.push(AppEffect::EmitOsc7501 {
                     activity: self.my_activity,
                     room: self.room,

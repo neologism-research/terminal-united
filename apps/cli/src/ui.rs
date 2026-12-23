@@ -243,33 +243,104 @@ fn render_handle_prompt(frame: &mut Frame<'_>, app: &App, area: Rect, theme: The
     frame.render_widget(p, box_area);
 }
 
+fn render_top_bar(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme, pane: bool) {
+    let conn_style = if theme.no_color {
+        Style::default().add_modifier(Modifier::BOLD)
+    } else if app.connected {
+        Style::default().fg(Color::Green)
+    } else {
+        Style::default().fg(Color::Yellow)
+    };
+    let conn_dot = if app.connected { "●" } else { "○" };
+
+    let sys_style = if theme.no_color {
+        Style::default().add_modifier(Modifier::BOLD)
+    } else {
+        Style::default().fg(Color::Yellow)
+    };
+
+    let room_style = if theme.no_color {
+        Style::default().add_modifier(Modifier::BOLD)
+    } else {
+        Style::default()
+            .fg(Color::White)
+            .add_modifier(Modifier::BOLD)
+    };
+
+    let mut spans = if pane {
+        vec![
+            Span::styled(" TC ", theme.accent()),
+            Span::styled("│ ", theme.muted()),
+            Span::styled(format!("{conn_dot} "), conn_style),
+            Span::styled(app.room.display_name().to_uppercase(), room_style),
+        ]
+    } else {
+        vec![
+            Span::styled(" TERMINAL CLUB ", theme.accent()),
+            Span::styled("│ ", theme.muted()),
+            Span::styled(format!("{conn_dot} {} ", app.connection_note), conn_style),
+            Span::styled("│ ", theme.muted()),
+            Span::styled(
+                format!(
+                    "{} ({}) ",
+                    app.room.display_name().to_uppercase(),
+                    app.players.len()
+                ),
+                room_style,
+            ),
+        ]
+    };
+
+    if let Some(banner) = &app.status_banner {
+        spans.push(Span::styled("│ ", theme.muted()));
+        spans.push(Span::styled(banner.clone(), sys_style));
+    }
+
+    let bar_style = if theme.no_color {
+        Style::default().add_modifier(Modifier::REVERSED)
+    } else {
+        Style::default().bg(Color::Rgb(24, 28, 34))
+    };
+
+    let p = Paragraph::new(Line::from(spans)).style(bar_style);
+    frame.render_widget(p, area);
+}
+
 fn render_pane_layout(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Min(7),    // Clamped map viewport
+            Constraint::Length(1), // Top status bar + system text
+            Constraint::Min(6),    // Clamped map viewport
             Constraint::Length(3), // Inline 1-line roster
             Constraint::Length(6), // Compact chat tail
-            Constraint::Length(3), // Input & footer
+            Constraint::Length(3), // Input & persistent keybind footer
         ])
         .split(area);
 
-    render_map_viewport(frame, app, chunks[0], theme, true);
-    render_inline_roster(frame, app, chunks[1], theme);
-    render_chat_tail(frame, app, chunks[2], theme);
-    render_input_footer(frame, app, chunks[3], theme, true);
+    render_top_bar(frame, app, chunks[0], theme, true);
+    render_map_viewport(frame, app, chunks[1], theme, true);
+    render_inline_roster(frame, app, chunks[2], theme);
+    render_chat_tail(frame, app, chunks[3], theme);
+    render_input_footer(frame, app, chunks[4], theme, true);
 }
 
 fn render_world_layout(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme) {
     let vertical = Layout::default()
         .direction(Direction::Vertical)
-        .constraints([Constraint::Min(10), Constraint::Length(3)])
+        .constraints([
+            Constraint::Length(1), // Top status bar + system text
+            Constraint::Min(9),    // Map + sidebar
+            Constraint::Length(3), // Input & persistent keybind footer
+        ])
         .split(area);
+
+    render_top_bar(frame, app, vertical[0], theme, false);
 
     let body = Layout::default()
         .direction(Direction::Horizontal)
         .constraints([Constraint::Min(40), Constraint::Length(32)])
-        .split(vertical[0]);
+        .split(vertical[1]);
 
     render_map_viewport(frame, app, body[0], theme, false);
 
@@ -285,7 +356,7 @@ fn render_world_layout(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Them
     render_status_card(frame, app, sidebar[0], theme);
     render_sidebar_roster(frame, app, sidebar[1], theme);
     render_chat_tail(frame, app, sidebar[2], theme);
-    render_input_footer(frame, app, vertical[1], theme, false);
+    render_input_footer(frame, app, vertical[2], theme, false);
 }
 
 fn render_map_viewport(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Theme, pane: bool) {
@@ -582,28 +653,32 @@ fn render_input_footer(frame: &mut Frame<'_>, app: &App, area: Rect, theme: Them
             Span::styled(format!("{channel_tag} > "), theme.accent()),
             Span::raw(format!("{}_", app.chat_input)),
         ])
-    } else if let Some(banner) = &app.status_banner {
-        Line::from(vec![
-            Span::styled(format!("{channel_tag} "), theme.muted()),
-            Span::raw(banner.clone()),
-        ])
     } else if pane {
-        Line::from(Span::styled(
-            "Enter chat · B bj · 1 2048 · 2 mines · N bbs · ? help",
-            theme.muted(),
-        ))
+        Line::from(vec![
+            Span::styled(format!("{channel_tag} "), theme.accent()),
+            Span::styled(
+                "WASD · Enter chat · B bj · 1 2048 · 2 mines · N bbs · ? help",
+                theme.muted(),
+            ),
+        ])
     } else {
-        Line::from(Span::styled(
-            "WASD move · E interact · Enter chat · Tab near/room · B bj · 1 2048 · 2 mines · N bbs · ? help · Q quit",
-            theme.muted(),
-        ))
+        Line::from(vec![
+            Span::styled(format!("{channel_tag} "), theme.accent()),
+            Span::styled(
+                "WASD move · E interact · Enter chat · Tab near/room · B bj · 1 2048 · 2 mines · N bbs · ? help · Q quit",
+                theme.muted(),
+            ),
+        ])
     };
 
-    let p = Paragraph::new(content).block(
-        Block::default()
-            .borders(Borders::ALL)
-            .border_style(theme.border(app.focus == FocusMode::ChatInput)),
-    );
+    let mut block = Block::default()
+        .borders(Borders::ALL)
+        .border_style(theme.border(app.focus == FocusMode::ChatInput));
+    if app.focus == FocusMode::ChatInput {
+        block = block.title(" CHAT [Enter send · Esc cancel] ");
+    }
+
+    let p = Paragraph::new(content).block(block);
     frame.render_widget(p, area);
 }
 
@@ -1075,5 +1150,31 @@ mod tests {
             let mut terminal = Terminal::new(backend).expect("backend");
             terminal.draw(|f| render(f, &app)).expect("draw overlay");
         }
+    }
+
+    #[test]
+    fn top_bar_shows_system_text_without_hiding_footer_instructions() {
+        let mut app = sample_app();
+        app.status_banner = Some("Entered Plaza".to_owned());
+
+        let backend = TestBackend::new(112, 30);
+        let mut terminal = Terminal::new(backend).expect("backend");
+        terminal.draw(|f| render(f, &app)).expect("draw ok");
+
+        let buf = terminal.backend().buffer();
+        let top_row: String = (0..112)
+            .map(|x| buf[(x, 0)].symbol())
+            .collect::<Vec<_>>()
+            .join("");
+        let footer_row: String = (0..112)
+            .map(|x| buf[(x, 28)].symbol())
+            .collect::<Vec<_>>()
+            .join("");
+
+        assert!(top_row.contains("TERMINAL CLUB"));
+        assert!(top_row.contains("PLAZA"));
+        assert!(top_row.contains("Entered Plaza"));
+        assert!(footer_row.contains("WASD move"));
+        assert!(footer_row.contains("? help"));
     }
 }
