@@ -1,6 +1,6 @@
 {
   "name": "terminal-club",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Multiplayer terminal lounge with walkable rooms, chat, Blackjack, 2048, Minesweeper, BBS, and AI agent presence.",
   "license": "MIT",
   "homepage": "https://terminal-united.neologism.cc",
@@ -36,9 +36,9 @@
     "node": ">=18"
   },
   "optionalDependencies": {
-    "terminal-club-darwin-arm64": "0.2.0",
-    "terminal-club-darwin-x64": "0.2.0",
-    "terminal-club-linux-x64": "0.2.0",
-    "terminal-club-linux-arm64": "0.2.0"
+    "terminal-club-darwin-arm64": "0.2.1",
+    "terminal-club-darwin-x64": "0.2.1",
+    "terminal-club-linux-x64": "0.2.1",
+    "terminal-club-linux-arm64": "0.2.1"
   }
 }

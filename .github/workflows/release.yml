@@ -45,7 +45,7 @@ jobs:
           key: release-${{ matrix.target }}
 
       - name: Build release binary
-        run: cargo build --release --locked --bin tu --target ${{ matrix.target }}
+        run: cargo build --release --locked -p tu --bin tu --target ${{ matrix.target }}
 
       - name: Package tarball
         shell: bash

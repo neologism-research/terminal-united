@@ -63,6 +63,8 @@ enum AsyncResult {
 
 /// Run the interactive TUI event loop until the user quits.
 pub async fn run_tui(config: ClientConfig) -> anyhow::Result<()> {
+    #[allow(deprecated)]
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let api = ApiClient::new(&config.server_url);
     let existing = load_session(&config.session_path, &config.server_url);
     let mut app = App::new(
