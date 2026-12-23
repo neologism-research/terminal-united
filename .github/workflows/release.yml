@@ -240,7 +240,7 @@ jobs:
               return 0
             fi
             echo "Publishing ${name}@${VERSION}..."
-            npm publish "$dir" --access public --provenance
+            (cd "$dir" && npm publish --access public --provenance)
           }
 
           for pkg in \
@@ -249,7 +249,7 @@ jobs:
             terminal-club-linux-x64 \
             terminal-club-linux-arm64 \
             terminal-club; do
-            publish_pkg "npm-dist/${pkg}"
+            publish_pkg "./npm-dist/${pkg}"
           done
 
   publish-homebrew:
